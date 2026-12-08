@@ -1,0 +1,37 @@
+# vassal-base
+
+Shared Vassal system and integration code for Vassal modules: what any module needs from Vassal itself and from
+the services around it, with no game rules. Used by the module cores of
+[RiverWanderer-Vassal](https://github.com/RiverWanderer-Vassal) (vassal-module-core, and cc-ue-core for the
+Commands & Colors Ultimate Edition modules); any Vassal module may use it under the licence below.
+
+Works with stock Vassal 3.8.0 and later; compiled for Java 11 (`--release 11`), using only standard Java and
+Vassal's API.
+
+## What it has
+| Package | What | Doc |
+|---|---|---|
+| `vbase.vassalfix` | Code standing in for Vassal until a Vassal release has it: one About where the system puts it, an About box per system with the Vassal Engine badge, the module's own Mac Dock icon, and the module's name (not "java") in the Mac Dock | [docs/vassal-fixes.md](docs/vassal-fixes.md) |
+
+Planned, one release at a time: game logs, issue and test reports through the report service, Discord status,
+module update check ([docs/roadmap.md](docs/roadmap.md)).
+
+## Using it
+A module core copies the base at a release tag; it never builds against `main`:
+```
+tools/sync-base.sh v0.1.0 [source folder] [tools folder]
+```
+This copies `java/src/vbase/` (with `BASE_VERSION`) and the shared tools (`vassal-lib.sh`, `jdk-check.sh`,
+`deprecation-check.sh`, `sync-base.sh`). [CHANGES.md](CHANGES.md) says what each release asks of the cores.
+
+## Layout
+| Path | What |
+|---|---|
+| `java/src/vbase/` | the code, one package per service |
+| `java/test/vbase/` | tests that need no module (each core tests the rest inside its own modules) |
+| `docs/` | one page per service, and the roadmap |
+| `tools/` | Vassal download (`vassal-lib.sh`), JDK-internal and deprecated-API checks, `sync-base.sh` |
+| `build.sh` | compiles against Vassal 3.8.0, runs the tests on 3.8.0 and the current Vassal; ends `BUILD OK` |
+
+## Licence
+GNU Lesser General Public License, version 2.1, as Vassal itself: [LICENSE](LICENSE).
