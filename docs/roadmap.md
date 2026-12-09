@@ -20,3 +20,13 @@ the C&C engine, seats, Fair Play dice, AI, film and the C&C screen standards.
 4. **Reports:** the report service client (no GitHub account), Report an issue, test report on close or crash,
    once per game (cc-ue-core's are the more complete).
 5. **Discord status transport, module update check**, then the shared rules text for Vassal and the services.
+
+## Multiplayer (Mark, 9 Dec 2026: "Adopt multiplayer support (fairplay, play by turn, discord integration etc) for core
+and all vassal modules")
+Taken ahead of steps 3 to 5, from the C&C UE modules, each its own release:
+- **Discord status** (`vbase.discord`, v0.3.0).
+- **Fair Play dice** (`vbase.fair`, v0.4.0): secured rolls from the Fair Play service, signed and checked on every computer.
+- **Turn-based play on the server** (`vbase.room`): the game's moves kept in a room on the service, opened from the
+  server with no file to swap, live when both are in, Discord notes when it is your move, move timers; feeds the
+  pending-moves badge (`vbase.pending`).
+- **Hidden hands** (`vbase.hands`): cards dealt by the service, so no computer holds another player's hand.
