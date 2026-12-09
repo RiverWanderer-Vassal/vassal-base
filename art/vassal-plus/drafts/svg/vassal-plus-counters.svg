@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Vassal Plus (counters)</title>
+<rect x="250" y="60" width="700" height="700" rx="70" fill="#b3202a" stroke="#5e0e14" stroke-width="22"/>
+<rect x="290" y="100" width="620" height="620" rx="44" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="10"/>
+<rect x="74" y="264" width="700" height="700" rx="70" fill="#1e3d6e" stroke="#0b1a33" stroke-width="22"/>
+<rect x="114" y="304" width="620" height="620" rx="44" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="10"/>
+<g fill="#ffb000"><rect x="354.0" y="384" width="140" height="460" rx="30"/><rect x="194" y="544.0" width="460" height="140" rx="30"/></g>
+</svg>
