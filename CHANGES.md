@@ -2,6 +2,11 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.9.1: pending moves menu refresh
+- `vbase.pending`: the helper's menu shows a settings change at once (a watched folder added or dropped, notices,
+  update checks) and looks again straight away, instead of at the next 20-second tick. Helper version 0.9.1.
+- **Both cores:** nothing required.
+
 ## v0.9.0: pending moves
 - `vbase.pending`: pending moves. Modules report waiting games (`Pending.report`), a game server
   (`Pending.server`) or a watched folder of move files (`Pending.watch`); the helper (`Install.ensure`) shows the
