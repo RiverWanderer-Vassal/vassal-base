@@ -36,6 +36,11 @@ public final class VassalFixTest {
     expect("the copy's command: the link, the mark, then the Player's own",
       DockName.command("/L/W", new String[] {"-Xmx1G", "-cp", "a", "VASSAL.launch.Player", "--load", "--", "m v.vmod"}),
       Arrays.asList("/L/W", "-D" + DockName.MARK + "=1", "-Xmx1G", "-cp", "a", "VASSAL.launch.Player", "--load", "--", "m v.vmod"));
+    if (mac && !java.awt.GraphicsEnvironment.isHeadless()) {   // a Mac with a display: the test flag must stop it
+      System.setProperty(DockName.TEST, "true");
+      expect("no Dock restart under test", DockName.restart("Example Game"), false);
+      expect("no Dock restart under test: why", DockName.outcome, "under test");
+    }
     if (!mac) {
       expect("Dock name not offered off a Mac", DockName.offered(), false);
       expect("no Dock restart off a Mac", DockName.restart("Example Game"), false);
