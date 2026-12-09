@@ -48,10 +48,34 @@ public class HandServiceTest {
     Hands.Card rv = HandService.reveal(g, d3.cards.get(0).k, Fair.actionHash("random discard"), "random discard");
     check(Hands.matches(d3.cards.get(0), Hands.context(M, g, rv.k, "S"), rv), "a card revealed for a rule checks too");
     check(HandService.published(g).size() == 2, "during the game only the returned and revealed cards are public");
+    // extras: pass a card, a private review, a public draw, cards set aside
+    final String hp = Fair.actionHash("give a card");
+    final Hands.Slot gift = d1.cards.get(1);
+    final HandService.Pass p = HandService.pass(g, gift.k, "S", hp);
+    check(p.from.equals("N") && Hands.passSigned(M, g, hp, "N", "S", p.slot, p.sig), "a card passes from N to S, signed");
+    final Hands.Card got = Hands.unlock(ks, p.slot, Hands.context(M, g, gift.k, "S"));
+    check(got.card.equals(mine.get(1).card), "S opens the passed card");
+    boolean nCan = false; try { Hands.unlock(kn, p.slot, Hands.context(M, g, gift.k, "S")); nCan = true; } catch (Exception e) { }
+    check(!nCan, "only S can open it now");
+    final List<Hands.Slot> shown = HandService.show(g, "N", "S", Fair.actionHash("review"), "event: review a hand");
+    boolean all = shown.size() == 2;
+    for (Hands.Slot x : shown) { final Hands.Card c = Hands.unlock(ks, x, Hands.context(M, g, x.k, "N")); all &= deck.contains(c.card); }
+    check(all, "S privately reviews N's two remaining unplayed cards (" + shown.size() + ")");
+    final String hd = Fair.actionHash("draw for a rule");
+    final HandService.Draw dr = HandService.draw(g, HandService.lastDeal(g) + 1, hd, 1);
+    check(dr.cards.size() == 1 && Hands.dealSigned(M, g, dr.deal.d, hd, Hands.TABLE, dr.deal.cards, dr.deal.sig)
+        && Hands.matches(dr.deal.cards.get(0), Hands.context(M, g, dr.cards.get(0).k, Hands.TABLE), dr.cards.get(0)), "a public draw: signed, shown, matching");
+    HandService.giveBack(g, hd, dr.cards);
+    final String g2 = DiceService.newGame(M, "hand service aside");
+    HandService.register(g2, Arrays.asList("A1", "A2", "LATE"), Arrays.asList("LATE"), Arrays.asList(new HandService.Seat("N", "A", false), new HandService.Seat("S", "B", false)));
+    check(HandService.deck(g2, Fair.actionHash("turn 3"), Arrays.asList("LATE"), Arrays.asList("A1")) == 2, "a set-aside card joins the deck, another leaves");
+    final HandService.Draw d2 = HandService.draw(g2, 1, Fair.actionHash("draw"), 2);
+    check(d2.cards.size() == 2 && d2.cards.stream().noneMatch(c -> c.card.equals("A1")), "the deck deals only the cards in it");
+
     check(!HandService.finish(g, "N", kn), "End game from one army: not over");
     check(HandService.finish(g, "S", ks), "End game from both: over");
-    List<Hands.Card> all = HandService.published(g);
-    check(all.size() == 6, "every card published at the end (" + all.size() + ")");
+    List<Hands.Card> pub = HandService.published(g);
+    check(pub.size() == 7, "every card published at the end (" + pub.size() + ")");
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
     if (fails > 0) System.exit(1);
   }
