@@ -2,12 +2,19 @@
 
 What each release asks of the cores that copy it. Newest first.
 
-## v0.2.0
+## v0.3.0: pending moves
 - `vbase.pending`: pending moves. Modules report waiting games (`Pending.report`), a game server
   (`Pending.server`) or a watched folder of move files (`Pending.watch`); the helper (`Install.ensure`) shows the
   count in the menu bar or tray, outside Vassal. No Vassal classes. See docs/pending-moves.md.
-- **Both cores:** nothing yet. To take it up: a badge preference, `Install.ensure(true)` at load, and the family's
-  sources.
+- **Both cores:** nothing required. To take it up: an opt-in badge preference (off by default), `Install.ensure(true)`
+  at load when on, `Install.uninstall()` when turned off, and the family's sources (docs/pending-moves.md).
+
+## v0.2.0: undo and redo
+- `vbase.undo` (`Undo`, `UndoRedo`, `Texts`, `VassalSteps`) and `vbase.ui.ReadableButton`: the C&C UE Undo and Redo
+  standard for every module (docs/undo.md; Mark, 9 Dec 2026). Ported from cc-ue-core `ccue.engine.Undo`,
+  `ccue.ui.UndoRedo` and `ReadableButton`, which keep working as they are.
+- **vassal-module-core:** sync; core-rules gets the standard; each module conforms (its steps' side and reveals).
+- **cc-ue-core:** nothing required; it may later call `vbase.undo` in place of its own copies.
 
 ## v0.1.1
 - `vbase.vassalfix.DockName`: no Dock-name restart when the system property `vbase.test` is true. On a Mac with

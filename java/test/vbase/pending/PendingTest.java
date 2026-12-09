@@ -21,7 +21,7 @@ import java.util.stream.Stream;
 /**
  * The pending-moves reporting and helper, with no screen and no Vassal: files written by modules, servers asked,
  * watched folders, the helper's jar.
- * Usage: java -cp "out/classes:out/test" vbase.pending.PendingTest out/classes
+ * Usage: java -cp "out/classes:out/test" vbase.pending.PendingTest out
  * Prints ALL OK or the failures, and exits 1 on a failure.
  */
 public final class PendingTest {
@@ -138,7 +138,9 @@ public final class PendingTest {
 
     // the jar a module installs: every class of the package, and they load from it alone
     if (args.length > 0) {
-      final Path classes = Path.of(args[0], "vbase", "pending");
+      // the build's out folder (classes in out/classes) or the classes folder itself
+      final Path base = Files.isDirectory(Path.of(args[0], "classes")) ? Path.of(args[0], "classes") : Path.of(args[0]);
+      final Path classes = base.resolve("vbase").resolve("pending");
       final TreeSet<String> compiled;
       try (Stream<Path> s = Files.list(classes)) {
         compiled = s.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".class"))
