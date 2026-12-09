@@ -2,6 +2,18 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.5.0: turn-based play on the server
+- `vbase.room` (`TurnBased`, `RoomLink`, `LogTap`, `Frames`, `Identity`): games played turn by turn through the
+  Fair Play service's rooms, carrying Vassal's own commands (docs/rooms.md). `RoomLink` is cc-ue-core's
+  `ccue.vassal.RoomLink` with the package changed.
+- `vbase.fair`: `FairPlay.useGame(id)` and `FairPlay.alsoSecure(...)` (a turn-based game shares its record and is always
+  secured); `DiceService.Refused` can be made outside the package.
+- `vbase.room.LogTap`: one hook on Vassal's logged commands for every user. A module that wraps BasicLogger's
+  `logOutput` itself (Waterloo 200's Undo record) should listen here instead; an earlier wrapper keeps working.
+- **vassal-module-core:** sync; core-rules gets "Turn-based play"; each module calls `TurnBased.start(host)` with whose
+  decision comes next, and returns `TurnBased.status()` from its Discord host's `turnBased()`.
+- **cc-ue-core:** nothing required.
+
 ## v0.4.0: Fair Play dice
 - `vbase.fair` (`FairPlay`, `DiceService`, `Fair`, `Draws`): secured rolls from the Fair Play service in games between
   players, checked on every other computer; local rolls reported (docs/fair-play.md). Ported from cc-ue-core
