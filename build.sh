@@ -14,7 +14,7 @@ javac -Xlint:-options -encoding UTF-8 --release 11 -cp "out/classes:$LIBMIN/*" -
 RUN="java"; [ "$(uname)" = Linux ] && command -v xvfb-run >/dev/null && RUN="xvfb-run -a java"
 for L in "$LIBMIN" "$LIB"; do
   echo "--- tests on Vassal $(basename "$(dirname "$L")" | sed 's/^VASSAL-//')"
-  for T in vbase.vassalfix.VassalFixTest vbase.undo.UndoTest vbase.discord.StatusTest vbase.discord.DiscordTest; do
+  for T in vbase.vassalfix.VassalFixTest vbase.undo.UndoTest vbase.discord.StatusTest vbase.discord.DiscordTest vbase.fair.FairTest vbase.fair.ServiceTest; do
     $RUN -Dvbase.test=true -cp "out/classes:out/test:$L/*" $T out | tee out/test.log
     # a test process that stopped early (e.g. halted) can exit 0: success is the "ALL OK" line, nothing less
     grep -qx "ALL OK" out/test.log || { echo "TESTS FAILED: $T: no ALL OK"; exit 1; }
