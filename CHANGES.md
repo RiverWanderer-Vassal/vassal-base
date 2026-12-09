@@ -2,7 +2,7 @@
 
 What each release asks of the cores that copy it. Newest first.
 
-## Unreleased: undo and redo
+## v0.2.0: undo and redo
 - `vbase.undo` (`Undo`, `UndoRedo`, `Texts`, `VassalSteps`) and `vbase.ui.ReadableButton`: the C&C UE Undo and Redo
   standard for every module (docs/undo.md; Mark, 9 Dec 2026). Ported from cc-ue-core `ccue.engine.Undo`,
   `ccue.ui.UndoRedo` and `ReadableButton`, which keep working as they are.
