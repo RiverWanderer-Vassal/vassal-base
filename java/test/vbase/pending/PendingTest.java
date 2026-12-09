@@ -134,7 +134,12 @@ public final class PendingTest {
     expect("age", Arrays.asList(Helper.age(30_000), Helper.age(300_000), Helper.age(3 * 3600_000L), Helper.age(86400_000L), Helper.age(3 * 86400_000L)),
       "[now, 5 min, 3 h, 1 day, 3 days]");
     expect("menu bar picture at 2x", Helper.draw(7, 2).getWidth(), 44);
-    expect("count drawn in red", Integer.toHexString(Helper.draw(7, 1).getRGB(4, 11)).startsWith("ffd6"), true);
+    expect("Vassal Plus icon readable", Icon.vassalPlus(1) != null && Icon.vassalPlus(2) != null, true);
+    expect("icon sizes", Icon.vassalPlus(1).getWidth() + "/" + Icon.vassalPlus(2).getWidth(), "18/36");
+    final java.awt.image.BufferedImage waiting = Helper.draw(2, 2), none = Helper.draw(0, 2);
+    expect("games waiting: red dot top right", Integer.toHexString(waiting.getRGB(37, 7)).startsWith("ffd6"), true);
+    expect("none waiting: no dot", (none.getRGB(37, 7) >>> 24) < 0x80 || !Integer.toHexString(none.getRGB(37, 7)).startsWith("ffd6"), true);
+    expect("the logo is drawn", (waiting.getRGB(22, 30) >>> 24) > 0, true);
 
     // the jar a module installs: every class of the package, and they load from it alone
     if (args.length > 0) {

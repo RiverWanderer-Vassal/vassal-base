@@ -204,8 +204,10 @@ public final class Helper {
   }
 
   /**
-   * The menu bar picture: a red disc with the count (grey ring with none), drawn at 1x and 2x for Retina. The Mac
-   * menu bar is 22 points high.
+   * The menu bar picture: the Vassal Plus icon, so the mark reads as Vassal's; with games waiting a red dot on its
+   * top right, no number (Mark, 9 Dec 2026: "not obvious that it is a Vassal badge ... perhaps no number", as
+   * Dropbox does it; the tooltip and the menu give the count). With none it is drawn faded. Drawn at 1x and 2x for
+   * Retina; the Mac menu bar is 22 points high.
    */
   static Image icon(int n) {
     return new BaseMultiResolutionImage(draw(n, 1), draw(n, 2));
@@ -216,21 +218,24 @@ public final class Helper {
     final BufferedImage im = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
     final Graphics2D g = im.createGraphics();
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-    g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-    final int pad = 2 * scale;
-    if (n == 0) {
+    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+    final BufferedImage logo = Icon.vassalPlus(scale);
+    final int ls = 18 * scale, off = 2 * scale;
+    if (logo != null) {
+      if (n == 0) g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.55f));
+      g.drawImage(logo, off, off, ls, ls, null);
+      g.setComposite(java.awt.AlphaComposite.SrcOver);
+    } else {
       g.setColor(new Color(128, 128, 128));
       g.setStroke(new java.awt.BasicStroke(2f * scale));
-      g.drawOval(pad + scale, pad + scale, s - 2 * pad - 2 * scale, s - 2 * pad - 2 * scale);
-    } else {
+      g.drawOval(off, off, ls, ls);
+    }
+    if (n > 0) {
+      final int d = 7 * scale, x = s - d - scale, y = scale;
+      g.setColor(Color.WHITE);                                   // a ring, so the dot stands out on any logo colour
+      g.fillOval(x - scale, y, d + scale, d + scale);
       g.setColor(new Color(214, 40, 40));
-      g.fillOval(pad, pad, s - 2 * pad, s - 2 * pad);
-      final String t = n > 99 ? "99+" : String.valueOf(n);
-      g.setColor(Color.WHITE);
-      int size = (t.length() == 1 ? 13 : t.length() == 2 ? 11 : 8) * scale;
-      g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, size));
-      final FontMetrics fm = g.getFontMetrics();
-      g.drawString(t, (s - fm.stringWidth(t)) / 2f, (s - fm.getHeight()) / 2f + fm.getAscent());
+      g.fillOval(x, y + scale / 2, d - scale / 2, d - scale / 2);
     }
     g.dispose();
     return im;
