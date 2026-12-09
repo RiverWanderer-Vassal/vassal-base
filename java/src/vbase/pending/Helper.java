@@ -204,25 +204,37 @@ public final class Helper {
   }
 
   /**
-   * The menu bar picture: the Vassal Plus icon, so the mark reads as Vassal's; with games waiting a red dot on its
-   * top right, no number (Mark, 9 Dec 2026: "not obvious that it is a Vassal badge ... perhaps no number", as
-   * Dropbox does it; the tooltip and the menu give the count). With none it is drawn faded. Drawn at 1x and 2x for
+   * The menu bar picture: the Vassal Plus icon, so the mark reads as Vassal's (Mark, 9 Dec 2026: the plain red count
+   * was "not obvious that it is a Vassal badge"); faded when nothing waits, bright with the count in white on a red
+   * pill on its right side when games wait, at the smallest size where the number still reads (Mark: "white on red,
+   * imposed on the right hand side at the minimum size where the number is still readable"): 9 point bold in an
+   * 11 point pill. Two digits and "99+" widen the picture rather than squeeze the number. Drawn at 1x and 2x for
    * Retina; the Mac menu bar is 22 points high.
    */
   static Image icon(int n) {
     return new BaseMultiResolutionImage(draw(n, 1), draw(n, 2));
   }
 
+  /** The count as the badge shows it. */
+  static String countText(int n) { return n > 99 ? "99+" : String.valueOf(n); }
+
+  /** The picture's width in points: 22, more for a wide count. */
+  static int width(int n) {
+    final int len = n <= 0 ? 0 : countText(n).length();
+    return len <= 1 ? 22 : len == 2 ? 25 : 29;
+  }
+
   static BufferedImage draw(int n, int scale) {
-    final int s = 22 * scale;
-    final BufferedImage im = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+    final int h = 22 * scale, w = width(n) * scale;
+    final BufferedImage im = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
     final Graphics2D g = im.createGraphics();
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
     g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
     final BufferedImage logo = Icon.vassalPlus(scale);
     final int ls = 18 * scale, off = 2 * scale;
     if (logo != null) {
-      if (n == 0) g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.55f));
+      if (n <= 0) g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.55f));
       g.drawImage(logo, off, off, ls, ls, null);
       g.setComposite(java.awt.AlphaComposite.SrcOver);
     } else {
@@ -231,11 +243,18 @@ public final class Helper {
       g.drawOval(off, off, ls, ls);
     }
     if (n > 0) {
-      final int d = 7 * scale, x = s - d - scale, y = scale;
-      g.setColor(Color.WHITE);                                   // a ring, so the dot stands out on any logo colour
-      g.fillOval(x - scale, y, d + scale, d + scale);
+      final String t = countText(n);
+      g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 9 * scale));
+      final FontMetrics fm = g.getFontMetrics();
+      final int ph = 11 * scale;
+      final int pw = Math.max(ph, fm.stringWidth(t) + 4 * scale);
+      final int px = w - pw, py = 0;
+      g.setColor(Color.WHITE);                                   // a thin ring, so the pill stands out on the logo
+      g.fillRoundRect(px - scale, py, pw + scale, ph + scale, ph + scale, ph + scale);
       g.setColor(new Color(214, 40, 40));
-      g.fillOval(x, y + scale / 2, d - scale / 2, d - scale / 2);
+      g.fillRoundRect(px, py + scale / 2, pw - scale / 2, ph, ph, ph);
+      g.setColor(Color.WHITE);
+      g.drawString(t, px + (pw - scale / 2 - fm.stringWidth(t)) / 2f, py + scale / 2 + (ph - fm.getHeight()) / 2f + fm.getAscent());
     }
     g.dispose();
     return im;
