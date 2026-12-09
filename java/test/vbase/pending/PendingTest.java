@@ -128,6 +128,69 @@ public final class PendingTest {
     expect("bad file said", String.valueOf(bc.problems.get("bad")).startsWith("unreadable"), true);
     expect("newer file said", bc.problems.get("future"), "written by a newer module: update the helper");
 
+    // update checks: full releases only, the module's own tags, newest version
+    final String rel = "[{\"tag_name\": \"hereistand-v0.3.45-dev\", \"prerelease\": true, \"html_url\": \"https://x/dev\"},"
+      + "{\"tag_name\": \"hereistand-v0.3.44\", \"prerelease\": false, \"html_url\": \"https://x/344\"},"
+      + "{\"tag_name\": \"hereistand-v0.3.9\", \"html_url\": \"https://x/309\"},"
+      + "{\"tag_name\": \"waterloo200-v0.40.0\", \"html_url\": \"https://x/w\"},"
+      + "{\"tag_name\": \"hereistand-v0.4.0\", \"draft\": true, \"html_url\": \"https://x/draft\"}]";
+    expect("newest full release of the module", Json.str(Updates.pick(Json.parse(rel), "hereistand"), "html_url"), "https://x/344");
+    expect("dev tag is not a version", Updates.versionOf("hereistand-v0.3.45-dev", "hereistand"), null);
+    expect("Vassal's own tags", Updates.versionOf("3.8.4", "") + " " + Updates.versionOf("v3.8.5", ""), "3.8.4 3.8.5");
+    final String vrel = "[{\"tag_name\": \"3.9.0-beta1\", \"prerelease\": true, \"html_url\": \"https://v/b\"}, {\"tag_name\": \"3.8.5\", \"html_url\": \"https://v/385\"}]";
+    final int[] gh = {0};
+    final Collector.Fetch ghFetch = (u, h) -> {
+      gh[0]++;
+      return u.contains("vassalengine") ? vrel : rel;
+    };
+    Pending.module("his2", "Here I Stand", "0.3.40", "RiverWanderer-Vassal/vassal-module-issues", "hereistand");
+    final Settings st = new Settings(pf).load();
+    final Updates upd = new Updates(pf, ghFetch);
+    List<Updates.Update> ups = upd.find(t0, true, "3.8.4", st);
+    expect("updates: Vassal and the module", ups, "[vassal 3.8.5, hereistand 0.3.44]");
+    expect("their pages", ups.get(0).page + " " + ups.get(1).page, "https://v/385 https://x/344");
+    expect("asked GitHub once per repository", gh[0], 2);
+    upd.find(t0 + 3600_000L, true, "3.8.4", st);
+    expect("not asked again within a day", gh[0], 2);
+    expect("up to date: no line", upd.find(t0, false, "3.8.5", st).size(), 1);
+    st.skipped.add("hereistand 0.3.44");
+    expect("Don't remind me", upd.find(t0, false, "3.8.4", st), "[vassal 3.8.5]");
+    st.skipped.clear();
+    Pending.remove("his2");
+    expect("summary", Helper.summary(3, 1), "3 games wait on you  \u00b7  1 update");
+    expect("summary, nothing", Helper.summary(0, 0), "No games wait on you");
+
+    // recent games, newest first, only files that exist
+    final Path g1 = Files.write(tmp.resolve("g1.vsav"), new byte[1]), g2 = Files.write(tmp.resolve("g2.vsav"), new byte[1]);
+    Pending.clock = () -> 100L;
+    Pending.recent("rec", "Waterloo 200", "Waterloo 200: g1", g1);
+    Pending.clock = () -> 200L;
+    Pending.recent("rec", "Waterloo 200", "Waterloo 200: g2", g2);
+    Pending.recent("rec", "Waterloo 200", "Waterloo 200: gone", tmp.resolve("gone.vsav"));
+    Pending.clock = System::currentTimeMillis;
+    expect("recent games", new Collector(pf).recent(8), "[Waterloo 200: g2, Waterloo 200: g1]");
+    Pending.remove("rec");
+
+    // the player's own watched folders: files changed after the folder was added; opened ones drop out until changed
+    final Path mine = Files.createDirectories(tmp.resolve("mine"));
+    final Path before = Files.write(mine.resolve("old.vsav"), new byte[1]);
+    final Path after = Files.write(mine.resolve("new.vlog"), new byte[1]);
+    Files.write(mine.resolve("readme.txt"), new byte[1]);
+    Files.setLastModifiedTime(before, FileTime.fromMillis(t0 - 5000));
+    Files.setLastModifiedTime(after, FileTime.fromMillis(t0 + 5000));
+    st.folders.put(mine.toString(), t0);
+    expect("own watched folder: the new move file", new Collector(pf).collect(t0, false, st), "[folder/new.vlog]");
+    st.opened.put(after.toString(), t0 + 5000);
+    expect("opened from the menu: dealt with", new Collector(pf).collect(t0, false, st), "[]");
+    Files.setLastModifiedTime(after, FileTime.fromMillis(t0 + 9000));
+    expect("changed again: back", new Collector(pf).collect(t0, false, st), "[folder/new.vlog]");
+    st.save();
+    final Settings st2 = new Settings(pf).load();
+    expect("settings saved and read", st2.folders.keySet() + " " + st2.notify + " " + st2.checkUpdates, "[" + mine + "] true true");
+    st.folders.clear();
+    st.opened.clear();
+    st.save();
+
     // installed copies of Vassal, newest first
     final Path apps = tmp.resolve("Applications");
     for (String[] a : new String[][] {{"VASSAL.app", "3.8.4"}, {"VASSAL 3.7.30.app", "3.7.30"}, {"VASSAL BigMac.app", "3.8.4"}, {"Vassal 2.app", "3.10.1"}}) {

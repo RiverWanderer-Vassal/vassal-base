@@ -37,7 +37,8 @@ public final class Install {
 
   /** Every class of the helper. The tests check this against the compiled package. */
   static final List<String> CLASSES = Arrays.asList("Json", "Json$P", "Entry", "Pending", "Collector",
-    "Collector$Fetch", "Collector$Item", "Helper", "Install", "Icon", "Installs", "Installs$Copy");
+    "Collector$Fetch", "Collector$Item", "Helper", "Install", "Icon", "Installs", "Installs$Copy",
+    "Settings", "Updates", "Updates$Update", "Collector$Recent", "Helper$View");
 
   static final String JAR = "vassal-pending-helper.jar";
   static final String MAC_ID = "vbase.pending-helper";
@@ -114,6 +115,32 @@ public final class Install {
       return "helper stopped and no longer starts at login";
     } catch (Exception x) {
       return "helper not removed: " + x;
+    }
+  }
+
+  /** Whether the helper starts at login now. */
+  static boolean startsAtLogin() {
+    try {
+      final String os = os();
+      if (os.equals("mac")) return Files.isRegularFile(macPlist());
+      if (os.equals("win")) return run("reg", "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "/v", NAME) == 0;
+      return Files.isRegularFile(linuxAutostart());
+    } catch (Exception x) {
+      return false;
+    }
+  }
+
+  /** Turns starting at login on (for this jar, on this Java) or off; the running helper goes on running. */
+  static String setStartAtLogin(boolean on, Path jar) {
+    try {
+      if (on) return autostart(javaCommand(), jar);
+      final String os = os();
+      if (os.equals("mac")) Files.deleteIfExists(macPlist());   // launchd forgets it at the next login
+      else if (os.equals("win")) run("reg", "delete", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "/v", NAME, "/f");
+      else Files.deleteIfExists(linuxAutostart());
+      return "no longer starts at login";
+    } catch (Exception x) {
+      return "start at login not changed: " + x;
     }
   }
 

@@ -141,6 +141,51 @@ public final class Pending {
     return write(source, m);
   }
 
+  /**
+   * Says which version of the module the player has and where its full releases are published, for the helper's
+   * update line: a GitHub repository (e.g. "RiverWanderer-Vassal/vassal-module-issues") whose release tags are
+   * {@code <tag>-vX.Y.Z}. Pre-releases there are never shown. A null repository removes it.
+   */
+  public static boolean module(String source, String label, String version, String releasesRepo, String tag) {
+    final Map<String, Object> m = read(source);
+    m.put("label", label);
+    if (releasesRepo == null || version == null || tag == null) m.remove("module");
+    else {
+      final Map<String, Object> mod = new LinkedHashMap<>();
+      mod.put("version", version);
+      mod.put("releases", releasesRepo);
+      mod.put("tag", tag);
+      m.put("module", mod);
+    }
+    return write(source, m);
+  }
+
+  /** How many recent games a source keeps. */
+  static final int RECENT = 8;
+
+  /**
+   * Adds a game file (a save or log the player opened or saved) to the source's recent games, newest first, for the
+   * helper's Recent games menu.
+   *
+   * @param title what the menu says, e.g. "Here I Stand: turn 4"
+   */
+  public static boolean recent(String source, String label, String title, Path file) {
+    final Map<String, Object> m = read(source);
+    m.put("label", label);
+    final String p = file.toAbsolutePath().normalize().toString();
+    final List<Object> l = new ArrayList<>();
+    final Map<String, Object> e = new LinkedHashMap<>();
+    e.put("title", title);
+    e.put("open", p);
+    e.put("when", clock.getAsLong());
+    l.add(e);
+    for (Object o : Json.list(m, "recent")) {
+      if (o instanceof Map && !p.equals(Json.str((Map<?, ?>) o, "open")) && l.size() < RECENT) l.add(o);
+    }
+    m.put("recent", l);
+    return write(source, m);
+  }
+
   /** Forgets the source altogether (e.g. the player turned the badge off for this module). */
   public static boolean remove(String source) {
     try {

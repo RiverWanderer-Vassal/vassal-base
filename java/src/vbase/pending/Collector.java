@@ -61,15 +61,37 @@ public final class Collector {
    * @param now epoch ms
    * @param askServers whether to ask the servers that are due (false: use their last answers)
    */
-  public List<Item> collect(long now, boolean askServers) {
+  public List<Item> collect(long now, boolean askServers) { return collect(now, askServers, null); }
+
+  /**
+   * As {@link #collect(long, boolean)}, adding the player's own watched folders from the helper's settings and leaving
+   * out move files they have opened from the menu and that have not changed since.
+   */
+  List<Item> collect(long now, boolean askServers, Settings settings) {
     problems.clear();
     final List<Item> out = new ArrayList<>();
     final Path dir = folder.resolve("sources");
-    if (!Files.isDirectory(dir)) return out;
-    try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.json")) {
-      for (Path f : ds) collectSource(f, now, askServers, out);
-    } catch (IOException x) {
-      problems.put("", "cannot read " + dir + ": " + x.getMessage());
+    if (Files.isDirectory(dir)) {
+      try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.json")) {
+        for (Path f : ds) collectSource(f, now, askServers, out);
+      } catch (IOException x) {
+        problems.put("", "cannot read " + dir + ": " + x.getMessage());
+      }
+    }
+    if (settings != null) {
+      for (Map.Entry<String, Long> fe : settings.folders.entrySet()) {
+        final String f = fe.getKey();
+        final Map<String, Object> w = new LinkedHashMap<>();
+        w.put("folder", f);
+        w.put("pattern", Settings.MOVE_FILES);
+        w.put("game", Path.of(f).getFileName() == null ? f : Path.of(f).getFileName().toString());
+        w.put("seen", fe.getValue());
+        scan("folder", "Watched folder", w, out);
+      }
+      out.removeIf(i -> i.entry.open != null && i.entry.since > 0 && settings.dealtWith(i.entry.open, i.entry.since));
+      // the same file found twice (a module's watch and the player's) counts once
+      final java.util.Set<String> seenPaths = new java.util.HashSet<>();
+      out.removeIf(i -> i.entry.open != null && !seenPaths.add(i.entry.open));
     }
     out.sort(Comparator.comparingLong((Item i) -> i.entry.since == 0 ? Long.MAX_VALUE : i.entry.since)
       .thenComparing(i -> i.entry.label()));
@@ -109,8 +131,49 @@ public final class Collector {
     for (Object o : Json.list(m, "watch")) if (o instanceof Map) scan(name, label, (Map<?, ?>) o, out);
   }
 
+  /** A recent game: what the menu says and the file that opens it. */
+  public static final class Recent {
+    public final String title;
+    public final String open;
+    public final long when;
+    Recent(String title, String open, long when) {
+      this.title = title;
+      this.open = open;
+      this.when = when;
+    }
+    @Override public String toString() { return title; }
+  }
+
+  /** The recent games every source reported, newest first, only files that still exist, at most {@code max}. */
+  public List<Recent> recent(int max) {
+    final List<Recent> out = new ArrayList<>();
+    final Path dir = folder.resolve("sources");
+    if (!Files.isDirectory(dir)) return out;
+    final java.util.Set<String> paths = new java.util.HashSet<>();
+    try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.json")) {
+      for (Path f : ds) {
+        try {
+          final Object o = Json.parse(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
+          if (!(o instanceof Map)) continue;
+          for (Object r : Json.list((Map<?, ?>) o, "recent")) {
+            if (!(r instanceof Map)) continue;
+            final String p = Json.str((Map<?, ?>) r, "open"), t = Json.str((Map<?, ?>) r, "title");
+            if (p == null || !Files.isRegularFile(Path.of(p)) || !paths.add(p)) continue;
+            out.add(new Recent(t != null ? t : Path.of(p).getFileName().toString(), p, Json.num((Map<?, ?>) r, "when", 0)));
+          }
+        } catch (IOException | RuntimeException x) {
+          // skip that source
+        }
+      }
+    } catch (IOException x) {
+      return out;
+    }
+    out.sort((a, b) -> Long.compare(b.when, a.when));
+    return out.size() > max ? new ArrayList<>(out.subList(0, max)) : out;
+  }
+
   /** New move files in one watched folder. */
-  private void scan(String source, String label, Map<?, ?> w, List<Item> out) {
+  void scan(String source, String label, Map<?, ?> w, List<Item> out) {
     final String d = Json.str(w, "folder");
     final String pattern = Json.str(w, "pattern");
     if (d == null || pattern == null) return;

@@ -61,6 +61,8 @@ public final class Helper {
   private static Path folder;
   private static TrayIcon tray;
   private static Collector collector;
+  private static Updates updates;
+  private static Settings settings;
   private static final Set<String> known = new HashSet<>();
   private static boolean first = true;
   private static long jarTime;
@@ -84,6 +86,8 @@ public final class Helper {
       return;
     }
     collector = new Collector(folder);
+    updates = new Updates(folder, Collector::httpGet);
+    settings = new Settings(folder).load();
     EventQueue.invokeAndWait(() -> {
       tray = new TrayIcon(icon(0), "Vassal: no games waiting");
       tray.setImageAutoSize(false);
@@ -110,69 +114,126 @@ public final class Helper {
         restart(lock);
         return;
       }
-      final List<Collector.Item> items = collector.collect(System.currentTimeMillis(), true);
+      settings.load();
+      final long now = System.currentTimeMillis();
+      final List<Collector.Item> items = collector.collect(now, true, settings);
       final List<String> problems = new ArrayList<>();
       collector.problems.forEach((k, v) -> problems.add((k.isEmpty() ? "" : k + ": ") + v));
+      final List<Installs.Copy> copies = Installs.find();
+      final List<Updates.Update> ups = updates.find(now, settings.checkUpdates,
+        copies.isEmpty() ? "" : copies.get(0).version, settings);
+      final List<Collector.Recent> recent = collector.recent(8);
       final List<Collector.Item> fresh = new ArrayList<>();
-      final Set<String> now = new HashSet<>();
+      final Set<String> seenNow = new HashSet<>();
       for (Collector.Item i : items) {
-        now.add(i.toString());
+        seenNow.add(i.toString());
         if (!first && !known.contains(i.toString())) fresh.add(i);
       }
       known.clear();
-      known.addAll(now);
+      known.addAll(seenNow);
       first = false;
-      EventQueue.invokeLater(() -> show(items, problems, fresh));
+      final boolean startsAtLogin = Install.startsAtLogin();
+      EventQueue.invokeLater(() -> show(new View(items, problems, fresh, ups, recent, copies, startsAtLogin)));
     } catch (Throwable t) {
       log("tick failed: " + trace(t));
     }
   }
 
-  private static void show(List<Collector.Item> items, List<String> problems, List<Collector.Item> fresh) {
-    final int n = items.size();
-    tray.setImage(icon(n));
-    tray.setToolTip(n == 0 ? "Vassal: no games waiting" : "Vassal: " + n + (n == 1 ? " game waits" : " games wait") + " on you");
+  /** What one tick found, for the menu. */
+  static final class View {
+    final List<Collector.Item> items;
+    final List<String> problems;
+    final List<Collector.Item> fresh;
+    final List<Updates.Update> updates;
+    final List<Collector.Recent> recent;
+    final List<Installs.Copy> copies;
+    final boolean startsAtLogin;
+    View(List<Collector.Item> items, List<String> problems, List<Collector.Item> fresh, List<Updates.Update> updates,
+      List<Collector.Recent> recent, List<Installs.Copy> copies, boolean startsAtLogin) {
+      this.items = items;
+      this.problems = problems;
+      this.fresh = fresh;
+      this.updates = updates;
+      this.recent = recent;
+      this.copies = copies;
+      this.startsAtLogin = startsAtLogin;
+    }
+  }
+
+  /** The menu's first line and the tooltip: "3 games wait on you · 1 update". */
+  static String summary(int games, int ups) {
+    final String g = games == 0 ? "No games wait on you" : games + (games == 1 ? " game waits" : " games wait") + " on you";
+    return ups == 0 ? g : g + "  \u00b7  " + ups + (ups == 1 ? " update" : " updates");
+  }
+
+  private static void show(View v) {
+    final int n = v.items.size();
+    tray.setImage(icon(n, !v.updates.isEmpty()));
+    tray.setToolTip("Vassal: " + summary(n, v.updates.size()));
     final PopupMenu menu = new PopupMenu();
-    final MenuItem head = new MenuItem(n == 0 ? "No games wait on you" : n + (n == 1 ? " game waits" : " games wait") + " on you");
+    final MenuItem head = new MenuItem(summary(n, v.updates.size()));
     head.setEnabled(false);
     menu.add(head);
+    // the waiting games
     if (n > 0) menu.addSeparator();
     final long t = System.currentTimeMillis();
-    for (Collector.Item i : items) {
+    for (Collector.Item i : v.items) {
       final String age = i.entry.since > 0 ? "   " + age(t - i.entry.since) : "";
       final MenuItem mi = new MenuItem(i.entry.label() + age);
       if (i.entry.open == null) mi.setEnabled(false);
-      else mi.addActionListener(e -> open(i.entry.open));
+      else mi.addActionListener(e -> openGame(i.entry.open, i.entry.since));
       menu.add(mi);
     }
-    if (!problems.isEmpty()) {
+    if (!v.problems.isEmpty()) {
       menu.addSeparator();
-      for (String p : problems) {
+      for (String p : v.problems) {
         final MenuItem mi = new MenuItem("Problem: " + p);
         mi.setEnabled(false);
         menu.add(mi);
       }
     }
+    // updates: each opens its release page; "Don't remind me" forgets that version
+    if (!v.updates.isEmpty()) {
+      menu.addSeparator();
+      for (Updates.Update u : v.updates) {
+        final java.awt.Menu um = new java.awt.Menu("! " + u.text());
+        final MenuItem page = new MenuItem("Open the release page");
+        page.addActionListener(e -> open(u.page));
+        um.add(page);
+        final MenuItem skip = new MenuItem("Don't remind me about " + u.label + " " + u.version);
+        skip.addActionListener(e -> change(() -> settings.skipped.add(u.key())));
+        um.add(skip);
+        menu.add(um);
+      }
+    }
     menu.addSeparator();
+    // recent games
+    if (!v.recent.isEmpty()) {
+      final java.awt.Menu rm = new java.awt.Menu("Recent games");
+      for (Collector.Recent r : v.recent) {
+        final MenuItem mi = new MenuItem(r.title);
+        mi.addActionListener(e -> open(r.open));
+        rm.add(mi);
+      }
+      menu.add(rm);
+    }
     // start Vassal's Module Manager: the newest copy, and any other installed version
-    final List<Installs.Copy> copies = Installs.find();
-    if (!copies.isEmpty()) {
-      final MenuItem openNewest = new MenuItem("Open " + copies.get(0).label());
-      openNewest.addActionListener(e -> startVassal(copies.get(0)));
+    if (!v.copies.isEmpty()) {
+      final MenuItem openNewest = new MenuItem("Open " + v.copies.get(0).label());
+      openNewest.addActionListener(e -> startVassal(v.copies.get(0)));
       menu.add(openNewest);
-      if (copies.size() > 1) {
+      if (v.copies.size() > 1) {
         final java.awt.Menu other = new java.awt.Menu("Open another Vassal");
-        for (Installs.Copy c : copies.subList(1, copies.size())) {
+        for (Installs.Copy c : v.copies.subList(1, v.copies.size())) {
           final MenuItem mi = new MenuItem(c.label());
           mi.addActionListener(e -> startVassal(c));
           other.add(mi);
         }
         menu.add(other);
       }
-      menu.addSeparator();
     }
-    // Quit only: starting at login is turned off where the system does it (Mac: System Settings, Login Items;
-    // Windows: Task Manager, Startup apps), or from a module's Preferences (Mark, 9 Dec 2026)
+    menu.add(settingsMenu(v));
+    menu.addSeparator();
     final MenuItem quit = new MenuItem("Quit");
     quit.addActionListener(e -> {
       log("quit from the menu");
@@ -181,10 +242,77 @@ public final class Helper {
     menu.add(quit);
     tray.setPopupMenu(menu);
     badge(n);
-    if (!fresh.isEmpty()) {
-      final String what = fresh.size() == 1 ? fresh.get(0).entry.label() : fresh.size() + " games";
-      tray.displayMessage("Your move", what + (fresh.size() == 1 ? " waits on you." : " wait on you."), TrayIcon.MessageType.INFO);
+    if (!v.fresh.isEmpty() && settings.notify) {
+      final String what = v.fresh.size() == 1 ? v.fresh.get(0).entry.label() : v.fresh.size() + " games";
+      tray.displayMessage("Your move", what + (v.fresh.size() == 1 ? " waits on you." : " wait on you."), TrayIcon.MessageType.INFO);
     }
+  }
+
+  /** Settings: notices, watched folders, online update checks, start at login. */
+  private static java.awt.Menu settingsMenu(View v) {
+    final java.awt.Menu sm = new java.awt.Menu("Settings");
+    final java.awt.CheckboxMenuItem notify = new java.awt.CheckboxMenuItem("Notify me when a game waits", settings.notify);
+    notify.addItemListener(e -> change(() -> settings.notify = notify.getState()));
+    sm.add(notify);
+    final java.awt.Menu wf = new java.awt.Menu("Watched folders");
+    for (String f : new ArrayList<>(settings.folders.keySet())) {
+      final java.awt.Menu one = new java.awt.Menu(f);
+      final MenuItem stop = new MenuItem("Stop watching");
+      stop.addActionListener(e -> change(() -> settings.folders.remove(f)));
+      one.add(stop);
+      wf.add(one);
+    }
+    if (!settings.folders.isEmpty()) wf.addSeparator();
+    final MenuItem add = new MenuItem("Add a folder\u2026");
+    add.addActionListener(e -> addFolder());
+    wf.add(add);
+    sm.add(wf);
+    final java.awt.CheckboxMenuItem online = new java.awt.CheckboxMenuItem("Check online for updates", settings.checkUpdates);
+    online.addItemListener(e -> change(() -> settings.checkUpdates = online.getState()));
+    sm.add(online);
+    final java.awt.CheckboxMenuItem login = new java.awt.CheckboxMenuItem("Start at login", v.startsAtLogin);
+    login.setEnabled(jar != null);
+    login.addItemListener(e -> log(Install.setStartAtLogin(login.getState(), jar)));
+    sm.add(login);
+    return sm;
+  }
+
+  /** Changes a setting, saves, and redraws at the next tick. */
+  private static void change(Runnable r) {
+    try {
+      r.run();
+      settings.save();
+    } catch (IOException | RuntimeException x) {
+      log("cannot save the settings: " + x);
+    }
+  }
+
+  /** Asks for a folder where move files arrive (e.g. a shared iCloud, Dropbox or email-attachments folder). */
+  private static void addFolder() {
+    String chosen = null;
+    if (Install.os().equals("mac")) {
+      System.setProperty("apple.awt.fileDialogForDirectories", "true");
+      final java.awt.FileDialog fd = new java.awt.FileDialog((java.awt.Frame) null, "Watch a folder for move files");
+      fd.setVisible(true);
+      System.setProperty("apple.awt.fileDialogForDirectories", "false");
+      if (fd.getFile() != null) chosen = new File(fd.getDirectory(), fd.getFile()).getAbsolutePath();
+    } else {
+      final javax.swing.JFileChooser fc = new javax.swing.JFileChooser();
+      fc.setDialogTitle("Watch a folder for move files");
+      fc.setFileSelectionMode(javax.swing.JFileChooser.DIRECTORIES_ONLY);
+      if (fc.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chosen = fc.getSelectedFile().getAbsolutePath();
+    }
+    if (chosen != null) {
+      final String c = chosen;
+      change(() -> settings.folders.put(c, System.currentTimeMillis()));
+      log("watching " + c);
+    }
+  }
+
+  /** Opens a waiting game's file; a move file counts as dealt with until it changes again. */
+  private static void openGame(String what, long modified) {
+    open(what);
+    if (modified > 0 && Files.isRegularFile(Path.of(what))) change(() -> settings.opened.put(what, modified));
   }
 
   private static void startVassal(Installs.Copy c) {
