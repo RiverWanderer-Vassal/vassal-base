@@ -2,6 +2,11 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.6.1: TurnBased.applying()
+- `vbase.room.TurnBased.applying()`: true while commands from the room are being executed, so a module's listener
+  (an Undo record) can tell the opponent's moves from its own player's without looking at the stack.
+- **vassal-module-core:** sync. **cc-ue-core:** nothing required.
+
 ## v0.6.0: hidden hands
 - `vbase.hands` (`Hands`, `HandService`, `HiddenHands`): cards dealt by the Fair Play service, locked to the seat that
   holds them (docs/hands.md). `Hands` and `HandService` are cc-ue-core's with the package changed.

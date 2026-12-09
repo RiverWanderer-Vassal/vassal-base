@@ -158,6 +158,8 @@ public final class TurnBased implements GameComponent, CommandEncoder {
 
   /** Whether the game open now is a turn-based game on the server. */
   public static boolean active() { final TurnBased t = running; return t != null && t.game != null; }
+  /** Whether the commands being executed now came from the room (the opponent's moves, or the start when joining), not from this player: an Undo record, for one, leaves them out. */
+  public static boolean applying() { final TurnBased t = running; return t != null && t.applying; }
 
   /** For the Discord status: "Turn-based · your move" or "Turn-based · waiting for French", or null when not one. */
   public static String status() {
