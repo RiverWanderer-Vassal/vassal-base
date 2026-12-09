@@ -2,6 +2,10 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.8.1: Sealed.wanted()
+- `vbase.sealed.Sealed.wanted()`: whether a choice made now would be sealed, so a module can keep a side's moves on its
+  own computer until it seals (2nd Fleet). **vassal-module-core:** sync. **cc-ue-core:** nothing required.
+
 ## v0.8.0: hidden hands extras
 - `vbase.hands`: `HandService.pass` (a held card to another seat, only it can open it), `show` (a private review of
   another seat's hand), `draw` (a public draw to the table, `Hands.TABLE`), `deck` and `register(..., aside, ...)`
