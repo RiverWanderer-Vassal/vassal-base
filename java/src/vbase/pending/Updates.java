@@ -74,8 +74,9 @@ final class Updates {
         for (Path f : ds) {
           final Object o;
           try {
+            if (Files.size(f) > Collector.MAX_FILE) continue;
             o = Json.parse(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
-          } catch (IOException | RuntimeException x) {
+          } catch (Throwable x) {
             continue;
           }
           if (!(o instanceof Map) || !(((Map<?, ?>) o).get("module") instanceof Map)) continue;

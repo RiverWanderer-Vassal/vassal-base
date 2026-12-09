@@ -167,12 +167,13 @@ public final class Collector {
     try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.json")) {
       for (Path f : ds) {
         try {
+          if (Files.size(f) > MAX_FILE) continue;
           final Object o = Json.parse(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
           if (!(o instanceof Map)) continue;
           for (Object r : Json.list((Map<?, ?>) o, "recent")) {
             if (!(r instanceof Map)) continue;
             final String p = Json.str((Map<?, ?>) r, "open"), t = Json.str((Map<?, ?>) r, "title");
-            if (p == null || !Files.isRegularFile(Path.of(p)) || !paths.add(p)) continue;
+            if (!Helper.safeToOpen(p) || !paths.add(p)) continue;   // also never probes a network share
             out.add(new Recent(t != null ? t : Path.of(p).getFileName().toString(), p, Json.num((Map<?, ?>) r, "when", 0)));
           }
         } catch (IOException | RuntimeException x) {
@@ -191,6 +192,10 @@ public final class Collector {
     final String d = Json.str(w, "folder");
     final String pattern = Json.str(w, "pattern");
     if (d == null || pattern == null) return;
+    if (Helper.networkPath(d)) {
+      problems.put(source, "watched folder on a network share: not read");
+      return;
+    }
     final Path dir = Path.of(d);
     if (!Files.isDirectory(dir)) {
       problems.put(source, "watched folder not found: " + d);
@@ -307,8 +312,9 @@ public final class Collector {
     if (!askable(url)) throw new IOException("only https servers are asked");
     final HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
     c.setInstanceFollowRedirects(false);   // never carry a token to another address
+    final long end = System.nanoTime() + DEADLINE_MS * 1_000_000L;
     c.setConnectTimeout(10000);
-    c.setReadTimeout(15000);
+    c.setReadTimeout(5000);
     c.setRequestProperty("Accept", "application/json");
     c.setRequestProperty("User-Agent", "vbase-pending-helper/" + Helper.VERSION);
     for (Map.Entry<String, String> e : headers.entrySet()) c.setRequestProperty(e.getKey(), e.getValue());
@@ -319,6 +325,7 @@ public final class Collector {
       final byte[] buf = new byte[8192];
       int n;
       while ((n = in.read(buf)) > 0) {
+        if (System.nanoTime() > end) throw new IOException("no full answer within " + DEADLINE_MS / 1000 + " s");
         b.write(buf, 0, n);
         if (b.size() > 1 << 20) throw new IOException("answer too long");
       }

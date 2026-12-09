@@ -19,6 +19,8 @@ final class Settings {
   final Path file;
   boolean notify = true;
   boolean checkUpdates = true;
+  /** The player's choice in Settings; modules never turn it back on. */
+  boolean startAtLogin = true;
   /** The player's own watched folders (absolute path to when it was added): each looks for Vassal saves and logs
    * that changed after that. */
   final Map<String, Long> folders = new LinkedHashMap<>();
@@ -36,12 +38,13 @@ final class Settings {
 
   Settings load() {
     try {
-      if (!Files.isRegularFile(file)) return this;
+      if (!Files.isRegularFile(file) || Files.size(file) > Collector.MAX_FILE) return this;
       final Object o = Json.parse(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
       if (!(o instanceof Map)) return this;
       final Map<?, ?> m = (Map<?, ?>) o;
       notify = !Boolean.FALSE.equals(m.get("notify"));
       checkUpdates = !Boolean.FALSE.equals(m.get("checkUpdates"));
+      startAtLogin = !Boolean.FALSE.equals(m.get("startAtLogin"));
       folders.clear();
       final Object fo = m.get("folders");
       if (fo instanceof Map) for (Map.Entry<?, ?> e : ((Map<?, ?>) fo).entrySet()) {
@@ -64,6 +67,7 @@ final class Settings {
     final Map<String, Object> m = new LinkedHashMap<>();
     m.put("notify", notify);
     m.put("checkUpdates", checkUpdates);
+    m.put("startAtLogin", startAtLogin);
     m.put("folders", folders);
     m.put("skipped", skipped);
     // forget opened files that are gone, so the file stays small
@@ -86,6 +90,6 @@ final class Settings {
   /** Whether a move file was opened from the menu and has not changed since. */
   boolean dealtWith(String path, long modified) {
     final Long t = opened.get(path);
-    return t != null && t >= modified;
+    return t != null && t == modified;   // any other time, older too, is a new file
   }
 }

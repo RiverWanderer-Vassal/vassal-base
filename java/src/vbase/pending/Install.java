@@ -109,6 +109,9 @@ public final class Install {
         what = have == null ? "helper " + Helper.VERSION + " installed" : "helper updated " + have + " -> " + Helper.VERSION;
       }
       final String java = javaCommand();
+      if (!new Settings(Pending.folder()).load().startAtLogin) {   // the player turned it off in the helper's Settings
+        return what + "; not starting at login (turned off by the player)";
+      }
       final String auto = autostart(java, jar);
       what += "; " + auto;
       if (start && !Boolean.getBoolean("vbase.test")) {
@@ -174,7 +177,8 @@ public final class Install {
     }
   }
 
-  /** Turns starting at login on (for this jar, on this Java) or off; the running helper goes on running. */
+  /** Turns starting at login on (for this jar, on this Java) or off; the running helper goes on running. The helper keeps
+   * the player's choice in its settings, so a module's {@link #ensure} does not undo it. */
   static String setStartAtLogin(boolean on, Path jar) {
     try {
       if (on) return autostart(javaCommand(), jar);
@@ -342,7 +346,8 @@ public final class Install {
   static String execArg(String s) {
     final StringBuilder b = new StringBuilder("\"");
     for (char c : s.toCharArray()) {
-      if (c == '"' || c == '`' || c == '$' || c == '\\') b.append("\\\\");   // shell escape, doubled for the file
+      if (c == '"' || c == '`' || c == '$') b.append("\\\\");   // shell escape, doubled for the file
+      if (c == '\\') b.append("\\\\\\");                             // \\ for the shell, each doubled for the file
       if (c == '%') b.append('%');
       b.append(c);
     }
@@ -358,7 +363,10 @@ public final class Install {
       final boolean loaded = run("launchctl", "print", gui + "/" + MAC_ID) == 0;
       if (loaded && changed) run("launchctl", "bootout", gui, macPlist().toString());
       if (loaded && !changed && run("launchctl", "kickstart", gui + "/" + MAC_ID) == 0) return;
-      if (run("launchctl", "bootstrap", gui, macPlist().toString()) == 0) return;
+      for (int k = 0; k < 5; k++) {   // launchd may still be removing the old job just after bootout
+        if (run("launchctl", "bootstrap", gui, macPlist().toString()) == 0) return;
+        Thread.sleep(1000);
+      }
     }
     Files.createDirectories(Pending.folder());
     new ProcessBuilder(command(java, jar)).redirectErrorStream(true)
@@ -367,7 +375,7 @@ public final class Install {
 
   private static boolean writeIfChanged(Path f, String text) throws IOException {
     if (Files.isRegularFile(f) && new String(Files.readAllBytes(f), StandardCharsets.UTF_8).equals(text)) return false;
-    Pending.writeAtomically(f, text);
+    Pending.writeAtomically(f, text, false);   // LaunchAgents or autostart: leave the folder's permissions alone
     return true;
   }
 
@@ -376,13 +384,26 @@ public final class Install {
   }
 
   private static String uid() throws IOException, InterruptedException {
-    final Process p = new ProcessBuilder("id", "-u").redirectErrorStream(true).start();
+    final Process p = new ProcessBuilder(tool("id"), "-u").redirectErrorStream(true).start();
     final String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
     p.waitFor();
     return out;
   }
 
+  /** A system tool by its full path, never found through PATH or the current folder. */
+  static String tool(String name) {
+    if (name.equals("reg")) {
+      final String root = System.getenv("SystemRoot");
+      return (root != null ? root : "C:\\Windows") + "\\System32\\reg.exe";
+    }
+    if (name.equals("launchctl")) return "/bin/launchctl";
+    if (name.equals("id")) return "/usr/bin/id";
+    return name;
+  }
+
   private static int run(String... cmd) throws IOException, InterruptedException {
+    cmd = cmd.clone();
+    cmd[0] = tool(cmd[0]);
     final Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
     p.getInputStream().readAllBytes();
     return p.waitFor();

@@ -276,9 +276,11 @@ public final class Pending {
   }
 
   /** Writes through a temporary file and a rename, so the helper never reads half a file. */
-  static void writeAtomically(Path f, String text) throws IOException {
+  static void writeAtomically(Path f, String text) throws IOException { writeAtomically(f, text, true); }
+
+  static void writeAtomically(Path f, String text, boolean ownFolder) throws IOException {
     Files.createDirectories(f.getParent());
-    ownerOnlyDir(f.getParent());
+    if (ownFolder) ownerOnlyDir(f.getParent());
     final Path tmp = posix(f.getParent())
       ? Files.createTempFile(f.getParent(), f.getFileName().toString(), ".tmp",
         java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")))

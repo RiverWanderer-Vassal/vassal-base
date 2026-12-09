@@ -54,7 +54,7 @@ By hand, from any copy of the package: `java -cp vassal-pending-helper.jar vbase
 
 ## Safety (Fable review, 9 Dec 2026)
 - **What a click opens:** only Vassal saves and logs (`.vsav`, `.vlog`) that are regular local files (no links, no
-  network shares), and `https` pages. Never a module, a program or another kind of link, whatever a source file or a
+  network share paths of any spelling; a mapped network drive still counts as local), and `https` pages. Never a module, a program or another kind of link, whatever a source file or a
   game server says.
 - **Servers:** `https` to any host, plain `http` only to this computer (exact host). No redirects are followed, so
   headers never reach another address. Each answer has 20 seconds all told, at most 1 MB, nesting at most 64 deep.
@@ -67,8 +67,12 @@ By hand, from any copy of the package: `java -cp vassal-pending-helper.jar vbase
 - **The helper jar** is named per version and never overwritten while running (Windows locks it); `current.txt` names
   the one to run. A module never replaces a helper of the same or a newer version. Any module (or anything else
   running as the player) can install its own helper: that is persistence as the player, not more rights.
-- **Start at login** names the Java of the Vassal that installed it; after Vassal moves, the next module that calls
+- **Start at login** is the player's choice in the helper's Settings: once off, a module never turns it back on.
+  It names the Java of the Vassal that installed it; after Vassal moves, the next module that calls
   `Install.ensure` writes the new path. Until then the helper does not start at login.
+- A module's own watched folders still count files changed after its `seen` time (a file synced late with an old
+  date can be missed there); the player's own watched folders count any file that was not there when added.
+- System tools are run by full path (`/bin/launchctl`, `%SystemRoot%\System32\reg.exe`, `/usr/bin/id`).
 - Not yet run on Windows or Linux desktops; Windows writes the Run value through `reg import`.
 
 ## Still to do in the cores

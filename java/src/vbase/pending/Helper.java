@@ -116,17 +116,19 @@ public final class Helper {
       // a module installed a newer helper: current.txt names another jar (on a Mac, Install restarts it through
       // launchd itself; elsewhere this helper starts the new one and leaves)
       final Path cur = Install.currentJar();
-      if (jar != null && cur != null && !cur.equals(jar) && !Install.os().equals("mac")) {
+      if (jar != null && cur != null && !Install.os().equals("mac") && !sameFile(cur, jar)
+        && Install.compare(String.valueOf(Install.installedVersion(cur)), VERSION) >= 0) {
         restart(lock, cur);
         return;
       }
+      final int changesBefore = changes;
       final Settings snap = new Settings(folder).load();   // the tick's own copy: the menu's changes happen on the EDT
       final long now = System.currentTimeMillis();
       final List<Collector.Item> items = collector.collect(now, true, snap);
       final List<String> problems = new ArrayList<>();
       collector.problems.forEach((k, v) -> problems.add((k.isEmpty() ? "" : k + ": ") + v));
       final List<Installs.Copy> copies = Installs.find();
-      final List<Updates.Update> ups = updates.find(now, settings.checkUpdates,
+      final List<Updates.Update> ups = updates.find(now, snap.checkUpdates,
         copies.isEmpty() ? "" : copies.get(0).version, snap);
       final List<Collector.Recent> recent = collector.recent(8);
       final List<Collector.Item> fresh = new ArrayList<>();
@@ -138,7 +140,10 @@ public final class Helper {
       known.clear();
       known.addAll(seenNow);
       first = false;
-      EventQueue.invokeLater(() -> show(new View(items, problems, fresh, ups, recent, copies, snap)));
+      EventQueue.invokeLater(() -> {
+        if (changes == changesBefore) show(new View(items, problems, fresh, ups, recent, copies, snap));
+        // else the player changed a setting meanwhile: this tick read the file before that; the next tick shows it
+      });
     } catch (Throwable t) {
       log("tick failed: " + trace(t));
     }
@@ -182,6 +187,8 @@ public final class Helper {
   }
 
   private static String shown = "";
+  /** Settings changes made from the menu (EDT); a tick that read the settings before one is not shown. */
+  private static volatile int changes;
 
   private static void show(View v) {
     settings = v.settings;
@@ -300,8 +307,9 @@ public final class Helper {
     final java.awt.CheckboxMenuItem login = new java.awt.CheckboxMenuItem("Start at login", Install.startsAtLogin());
     login.setEnabled(cur != null);
     login.addItemListener(e -> {
-      log(Install.setStartAtLogin(login.getState(), cur));
-      shown = "";
+      final boolean on = login.getState();
+      change(() -> settings.startAtLogin = on);
+      log(Install.setStartAtLogin(on, cur));
     });
     sm.add(login);
     return sm;
@@ -312,6 +320,7 @@ public final class Helper {
     try {
       r.run();
       settings.save();
+      changes++;
       shown = "";
     } catch (IOException | RuntimeException x) {
       log("cannot save the settings: " + x);
@@ -402,7 +411,7 @@ public final class Helper {
         return false;
       }
     }
-    if (what.startsWith("\\\\") || what.startsWith("//") || what.matches("^[a-zA-Z][a-zA-Z0-9+.-]*:(?![\\\\/]).*")
+    if (networkPath(what) || what.matches("^[a-zA-Z][a-zA-Z0-9+.-]*:(?![\\\\/]).*")
       || what.matches("^[a-zA-Z][a-zA-Z0-9+.-]+://.*")) return false;   // UNC shares and any other scheme
     try {
       final Path p = Path.of(what);
@@ -410,6 +419,18 @@ public final class Helper {
         && Files.isRegularFile(p, java.nio.file.LinkOption.NOFOLLOW_LINKS);
     } catch (RuntimeException x) {
       return false;
+    }
+  }
+
+  /** A network path: any two slashes of either kind at the start (Windows reads "/\\host" as a share too), or a root
+   * that is one. */
+  static boolean networkPath(String p) {
+    if (p.length() >= 2 && "/\\".indexOf(p.charAt(0)) >= 0 && "/\\".indexOf(p.charAt(1)) >= 0) return true;
+    try {
+      final Path root = Path.of(p).getRoot();
+      return root != null && root.toString().length() > 3 && (root.toString().startsWith("\\\\") || root.toString().startsWith("//"));
+    } catch (RuntimeException x) {
+      return true;
     }
   }
 
@@ -500,10 +521,18 @@ public final class Helper {
   /** Starts the newer jar a module installed, with the same Java, then leaves; the new one waits for the lock. */
   private static void restart(FileLock lock, Path newJar) throws IOException {
     log("a newer helper was installed (" + newJar.getFileName() + "); restarting");
-    lock.release();
     new ProcessBuilder(Install.command(Install.javaCommand(), newJar)).redirectErrorStream(true)
       .redirectOutput(ProcessBuilder.Redirect.appendTo(folder.resolve("helper-console.log").toFile())).start();
+    lock.release();   // only once the new one is on its way (it waits up to 10 s for the lock)
     System.exit(0);
+  }
+
+  private static boolean sameFile(Path a, Path b) {
+    try {
+      return Files.isSameFile(a, b);
+    } catch (IOException x) {
+      return true;   // unsure: never restart on a guess (a loop would be worse than a late update)
+    }
   }
 
   private static Path ownJar() {

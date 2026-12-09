@@ -231,6 +231,20 @@ public final class PendingTest {
     expect("Windows .reg value escaped", Install.regFile("\"C:\\J\\javaw.exe\" \"-jar\"").contains(
       "\"Vassal pending moves\"=\"\\\"C:\\\\J\\\\javaw.exe\\\" \\\"-jar\\\"\""), true);
     expect("Linux Exec argument escaped", Install.execArg("/a b/$x`\"%"), "\"/a b/\\\\$x\\\\`\\\\\"%%\"");
+    expect("Linux Exec backslash: four", Install.execArg("a\\b"), "\"a\\\\\\\\b\"");
+    for (String unc : Arrays.asList("/\\host\\share\\x.vsav", "\\/host/share/x.vsav", "//h/s/x.vsav", "\\\\h\\s\\x.vsav")) {
+      expect("network path " + unc, Helper.networkPath(unc) && !Helper.safeToOpen(unc), true);
+    }
+    expect("a local path is not a network path", Helper.networkPath(save.toString()), false);
+    final Settings dw = new Settings(pf);
+    dw.opened.put("/x.vsav", 1000L);
+    expect("dealt with: same time only", dw.dealtWith("/x.vsav", 1000L) + " " + dw.dealtWith("/x.vsav", 900L) + " " + dw.dealtWith("/x.vsav", 1100L), "true false false");
+    final Settings off = new Settings(pf).load();
+    off.startAtLogin = false;
+    off.save();
+    expect("player's start at login off: a module does not undo it", Install.ensure(false).contains("turned off by the player"), true);
+    off.startAtLogin = true;
+    off.save();
     expect("recent games: saves and logs only", Pending.recent("r2", "X", "x", vmod), false);
     Pending.remove("r2");
     expect("update page built from repository and tag", ups.get(1).page,
