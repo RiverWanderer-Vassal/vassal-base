@@ -2,6 +2,13 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.6.0: hidden hands
+- `vbase.hands` (`Hands`, `HandService`, `HiddenHands`): cards dealt by the Fair Play service, locked to the seat that
+  holds them (docs/hands.md). `Hands` and `HandService` are cc-ue-core's with the package changed.
+- `vbase.room.Identity.local()`: this player's identity on this computer (TurnBased uses it too).
+- **vassal-module-core:** sync; core-rules gets "Hidden hands" (games with private cards between computers).
+- **cc-ue-core:** nothing required.
+
 ## v0.5.0: turn-based play on the server
 - `vbase.room` (`TurnBased`, `RoomLink`, `LogTap`, `Frames`, `Identity`): games played turn by turn through the
   Fair Play service's rooms, carrying Vassal's own commands (docs/rooms.md). `RoomLink` is cc-ue-core's
