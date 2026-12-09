@@ -2,6 +2,11 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.11.1: a larger pending-moves mark
+- `vbase.pending`: the helper's menu bar mark is drawn at the bar's full height (22 points, 44 pixels on Retina)
+  instead of 18, to match the other menu bar icons; the pill is unchanged. Helper version 0.11.1.
+- **Both cores:** nothing required.
+
 ## v0.11.0: turn-based games feed the pending-moves badge
 - `TurnBased.badge(source, label)`: while the player has the badge on, turn-based play reports this module's games
   waiting on them to `vbase.pending` (from the service's game list when signed in with Discord, else the open game),
