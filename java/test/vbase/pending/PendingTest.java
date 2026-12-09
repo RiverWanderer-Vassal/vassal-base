@@ -159,6 +159,10 @@ public final class PendingTest {
     for (int x = 22; x < 44; x++) for (int y = 1; y < 22; y++) if (waiting.getRGB(x, y) == 0xffffffff) white++;
     expect("a white number on the pill", white > 20, true);
     expect("none waiting: no pill", !Integer.toHexString(none.getRGB(25, 11)).startsWith("ffd6"), true);
+    expect("updates only: '!'", Helper.pillText(0, true), "!");
+    expect("games and updates: the count", Helper.pillText(3, true), "3");
+    expect("nothing: no pill", Helper.pillText(0, false), null);
+    expect("updates only: a red pill", Integer.toHexString(Helper.draw(0, true, 2).getRGB(25, 11)).startsWith("ffd6"), true);
     expect("wide counts widen the picture", Helper.draw(1, 1).getWidth() + "/" + Helper.draw(12, 1).getWidth() + "/" + Helper.draw(120, 1).getWidth(), "22/25/29");
     expect("the logo is drawn", (waiting.getRGB(22, 30) >>> 24) > 0, true);
 

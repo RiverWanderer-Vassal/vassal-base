@@ -236,21 +236,34 @@ public final class Helper {
    * 11 point pill. Two digits and "99+" widen the picture rather than squeeze the number. Drawn at 1x and 2x for
    * Retina; the Mac menu bar is 22 points high.
    */
-  static Image icon(int n) {
-    return new BaseMultiResolutionImage(draw(n, 1), draw(n, 2));
+  static Image icon(int n) { return icon(n, false); }
+
+  /** With updates waiting and no games, the pill shows "!" (Mark, 9 Dec 2026); games waiting always show the count. */
+  static Image icon(int n, boolean updates) {
+    return new BaseMultiResolutionImage(draw(n, updates, 1), draw(n, updates, 2));
   }
 
   /** The count as the badge shows it. */
   static String countText(int n) { return n > 99 ? "99+" : String.valueOf(n); }
 
+  /** What the pill says: the count when games wait, "!" when only updates do, nothing otherwise. */
+  static String pillText(int n, boolean updates) { return n > 0 ? countText(n) : updates ? "!" : null; }
+
   /** The picture's width in points: 22, more for a wide count. */
   static int width(int n) {
     final int len = n <= 0 ? 0 : countText(n).length();
+    return widthFor(len);
+  }
+
+  private static int widthFor(int len) {
     return len <= 1 ? 22 : len == 2 ? 25 : 29;
   }
 
-  static BufferedImage draw(int n, int scale) {
-    final int h = 22 * scale, w = width(n) * scale;
+  static BufferedImage draw(int n, int scale) { return draw(n, false, scale); }
+
+  static BufferedImage draw(int n, boolean updates, int scale) {
+    final String t = pillText(n, updates);
+    final int h = 22 * scale, w = widthFor(t == null ? 0 : t.length()) * scale;
     final BufferedImage im = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
     final Graphics2D g = im.createGraphics();
     g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -259,7 +272,7 @@ public final class Helper {
     final BufferedImage logo = Icon.vassalPlus(scale);
     final int ls = 18 * scale, off = 2 * scale;
     if (logo != null) {
-      if (n <= 0) g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.55f));
+      if (t == null) g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.55f));
       g.drawImage(logo, off, off, ls, ls, null);
       g.setComposite(java.awt.AlphaComposite.SrcOver);
     } else {
@@ -267,8 +280,7 @@ public final class Helper {
       g.setStroke(new java.awt.BasicStroke(2f * scale));
       g.drawOval(off, off, ls, ls);
     }
-    if (n > 0) {
-      final String t = countText(n);
+    if (t != null) {
       g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 9 * scale));
       final FontMetrics fm = g.getFontMetrics();
       final int ph = 11 * scale;
