@@ -2,7 +2,7 @@
 
 What each release asks of the cores that copy it. Newest first.
 
-## v0.3.0: pending moves
+## v0.4.0: pending moves
 - `vbase.pending`: pending moves. Modules report waiting games (`Pending.report`), a game server
   (`Pending.server`) or a watched folder of move files (`Pending.watch`); the helper (`Install.ensure`) shows the
   count in the menu bar or tray, outside Vassal. No Vassal classes. See docs/pending-moves.md.
