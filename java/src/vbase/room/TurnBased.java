@@ -47,7 +47,7 @@ import javax.swing.Timer;
  * Discord note when it is their move.
  *
  * <p>What travels is Vassal's own commands: every command this player makes passes through the logger
- * ({@link RoomLogger}) and is sent to the room; every other computer applies it and logs it, as if it had come over
+ * ({@link LogTap}) and is sent to the room; every other computer applies it and logs it, as if it had come over
  * Vassal's server. The room starts from the game as it stood when it was opened (a saved game, its first actions).
  * The module only says whose decision comes next ({@link Host#awaiting()}); the room lets only that side move.
  *
@@ -121,6 +121,7 @@ public final class TurnBased implements GameComponent, CommandEncoder {
     running = t;
     FairPlay.alsoSecure(TurnBased::active);
     if (gm.isEditorOpen()) return;
+    LogTap.listen(TurnBased::logged);
     t.games = new StringConfigurer(PREF_GAMES, null, "");
     gm.getPrefs().addOption(null, t.games);
     t.flush = new Timer(FLUSH_MILLIS, e -> t.flushNow());
@@ -130,6 +131,33 @@ public final class TurnBased implements GameComponent, CommandEncoder {
     t.button.addActionListener(e -> t.menu().show(t.button, 0, t.button.getHeight()));
     if (gm.getToolBar() != null) gm.getToolBar().add(t.button);
   }
+
+  /**
+   * Starts the open game as turn-based without dialogs (a module's own start screen, tests): this player takes side,
+   * days is the move timer (0: none); done gets the message for the player, on the event thread.
+   */
+  public static void startGame(String side, double days, java.util.function.Consumer<String> done) {
+    final TurnBased t = running;
+    if (t != null) t.start(side, days, done == null ? m -> { } : done);
+  }
+
+  /** Joins the game with this code on this side's seat without dialogs; done gets null when joined, or why not. */
+  public static void joinGame(String code, String side, java.util.function.Consumer<String> done) {
+    final TurnBased t = running;
+    if (t != null) t.join(code, side == null ? null : seatId(side), done == null ? m -> { } : done);
+  }
+
+  /** The open turn-based game's code, or null. */
+  public static String code() { final TurnBased t = running; return t == null ? null : t.game; }
+
+  /** How many of the room's actions this computer has applied (tests). */
+  public static int applied() { final TurnBased t = running; return t == null ? 0 : t.applied; }
+
+  /** Sends what is waiting now rather than after the pause (tests; a module about to close). */
+  public static void flushPending() { final TurnBased t = running; if (t != null) t.flushNow(); }
+
+  /** Reads the room again (Fetch the latest moves). */
+  public static void fetch() { final TurnBased t = running; if (t != null) t.resync(); }
 
   /** Whether the game open now is a turn-based game on the server. */
   public static boolean active() { final TurnBased t = running; return t != null && t.game != null; }
@@ -290,6 +318,17 @@ public final class TurnBased implements GameComponent, CommandEncoder {
     if (JOptionPane.showConfirmDialog(window(), p, t("tb.start.title"), JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
     final String side = (String) mine.getSelectedItem();
     final double days = new double[] {0, 1, 3, 7}[timer.getSelectedIndex()];
+    start(side, days, this::info);
+  }
+
+  /**
+   * Starts the open game as a turn-based game with this player on side, and a move timer of days (0: none). done gets
+   * the message for the player (on the event thread). On the event thread.
+   */
+  void start(String side, double days, java.util.function.Consumer<String> done) {
+    final GameModule gm = GameModule.getGameModule();
+    if (!LogTap.ensure()) { done.accept(t("tb.warn.tap")); return; }
+    final List<String> sides = host.sides();
     final Map<String, String> seats = new LinkedHashMap<>();
     sideOf.clear();
     for (String s : sides) { seats.put(seatId(s), seatId(s)); sideOf.put(seatId(s), s); }
@@ -301,7 +340,7 @@ public final class TurnBased implements GameComponent, CommandEncoder {
       try { gm.getGameState().saveGame(f); start = Files.readAllBytes(f.toPath()); }
       finally { Files.deleteIfExists(f.toPath()); }
     }
-    catch (Exception e) { info(t("tb.warn.save")); return; }
+    catch (Exception e) { done.accept(t("tb.warn.save")); return; }
     final String engine = engine(), label = label();
     final String fairGame = FairPlay.gameId();
     net.execute(() -> {
@@ -322,14 +361,13 @@ public final class TurnBased implements GameComponent, CommandEncoder {
           remember(g, mySeat);
           FairPlay.useGame(g);
           goLive(); refresh();
-          final String msg = t("tb.started", g);
           gm.warn(t("tb.started.log", side));
           try { Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(g), null); }
           catch (RuntimeException ignored) { }
-          info(msg);
+          done.accept(t("tb.started", g));
         });
       }
-      catch (Exception e) { SwingUtilities.invokeLater(() -> info(t("tb.warn.startFailed", e.getMessage()))); }
+      catch (Exception e) { SwingUtilities.invokeLater(() -> done.accept(t("tb.warn.startFailed", e.getMessage()))); }
     });
   }
 
@@ -337,30 +375,35 @@ public final class TurnBased implements GameComponent, CommandEncoder {
   void joinRoom() {
     final String code = JOptionPane.showInputDialog(window(), t("tb.join.ask"), t("tb.join.title"), JOptionPane.QUESTION_MESSAGE);
     if (code == null) return;
+    join(code, null, this::info);
+  }
+
+  /** Joins the game with this code, on the given seat (null: ask, or the only free one). On the event thread. */
+  void join(String code, String wanted, java.util.function.Consumer<String> say) {
     final String g = code.trim().toLowerCase();
-    if (!g.matches("[0-9a-f]{32}")) { info(t("tb.join.badCode")); return; }
+    if (!g.matches("[0-9a-f]{32}")) { say.accept(t("tb.join.badCode")); return; }
     net.execute(() -> {
       try {
         final RoomLink l = new RoomLink(g);
         final RoomLink.State st = l.state();
-        if (!st.open || st.removed) { SwingUtilities.invokeLater(() -> info(t("tb.join.none"))); return; }
+        if (!st.open || st.removed) { SwingUtilities.invokeLater(() -> say.accept(t("tb.join.none"))); return; }
         final List<RoomLink.Action> all = l.actions(0);
-        SwingUtilities.invokeLater(() -> joined(l, st, all));
+        SwingUtilities.invokeLater(() -> joined(l, st, all, wanted, say));
       }
-      catch (Exception e) { SwingUtilities.invokeLater(() -> info(t("tb.join.failed", e.getMessage()))); }
+      catch (Exception e) { SwingUtilities.invokeLater(() -> say.accept(t("tb.join.failed", e.getMessage()))); }
     });
   }
 
-  private void joined(RoomLink l, RoomLink.State st, List<RoomLink.Action> all) {
-    if (!engine().equals(st.engine)) {
+  private void joined(RoomLink l, RoomLink.State st, List<RoomLink.Action> all, String wanted, java.util.function.Consumer<String> say) {
+    if (wanted == null && !engine().equals(st.engine)) {
       if (JOptionPane.showConfirmDialog(window(), t("tb.join.version", st.engine, engine()), t("tb.join.title"), JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
     }
     final String mine = remembered(l.game);
     final List<String> free = new ArrayList<>();
     for (RoomLink.Seat s : st.seats) if (!s.claimed || s.seat.equals(mine)) free.add(s.seat);
-    String pick = mine;
+    String pick = mine != null ? mine : wanted != null && free.contains(wanted) ? wanted : null;
     if (pick == null) {
-      if (free.isEmpty()) { info(t("tb.join.full")); return; }
+      if (free.isEmpty()) { say.accept(t("tb.join.full")); return; }
       pick = free.size() == 1 ? free.get(0)
         : (String) JOptionPane.showInputDialog(window(), t("tb.join.side"), t("tb.join.title"), JOptionPane.QUESTION_MESSAGE, null, free.toArray(), free.get(0));
       if (pick == null) return;
@@ -374,13 +417,13 @@ public final class TurnBased implements GameComponent, CommandEncoder {
       startPos = a.add(x.action);
       if (startPos != null) break;
     }
-    if (startPos == null || startPos.kind != Frames.START) { info(t("tb.join.noStart")); return; }
+    if (startPos == null || startPos.kind != Frames.START) { say.accept(t("tb.join.noStart")); return; }
     final String mySeat = pick; final int startParts = k;
     try {
       game = null;   // loading must not send anything
       GameModule.getGameModule().getGameState().loadGameInForeground(t("tb.join.fileName"), new ByteArrayInputStream(startPos.bytes));
     }
-    catch (Exception e) { info(t("tb.join.failed", e.getMessage())); return; }
+    catch (Exception e) { say.accept(t("tb.join.failed", e.getMessage())); return; }
     sideOf.clear();
     for (RoomLink.Seat s : st.seats) sideOf.put(s.seat, sideFor(s.seat));
     game = l.game; link = l; seat = mySeat; token = identity().seatToken(l.game); applied = startParts; sent = 0; last = st;
@@ -395,6 +438,7 @@ public final class TurnBased implements GameComponent, CommandEncoder {
     takeSide(sideOf.get(mySeat));
     goLive();
     GameModule.getGameModule().warn(t("tb.joined.log", sideOf.get(mySeat)));
+    say.accept(null);
   }
 
   /** Opens again a turn-based game loaded from a save or log on a computer that holds a seat in it. */
@@ -545,6 +589,7 @@ public final class TurnBased implements GameComponent, CommandEncoder {
   // ------------------------------------------------------------ the game's state, saved with it
 
   @Override public void setup(boolean gameStarting) {
+    LogTap.ensure();
     if (!gameStarting) {
       stopLive();
       if (flush != null) flush.stop();
@@ -620,7 +665,9 @@ public final class TurnBased implements GameComponent, CommandEncoder {
 
   Identity identity() {
     if (identity == null) {
-      try { identity = Identity.in(Info.getConfDir().toPath()); }
+      // -Dvbase.identityDir: tests only, two players on one computer
+      final String dir = System.getProperty("vbase.identityDir");
+      try { identity = Identity.in(dir != null ? java.nio.file.Paths.get(dir) : Info.getConfDir().toPath()); }
       catch (Exception e) { throw new IllegalStateException(e); }
     }
     return identity;
@@ -651,7 +698,8 @@ public final class TurnBased implements GameComponent, CommandEncoder {
 
   private static java.awt.Component window() { return GameModule.getGameModule().getPlayerWindow(); }
 
-  private void info(String msg) { JOptionPane.showMessageDialog(window(), msg, t("tb.title"), JOptionPane.INFORMATION_MESSAGE); }
+  private void info(String msg) {
+    if (msg == null) return; JOptionPane.showMessageDialog(window(), msg, t("tb.title"), JOptionPane.INFORMATION_MESSAGE); }
 
   private static void warn(String s) {
     final GameModule gm = GameModule.getGameModule();
@@ -708,6 +756,7 @@ public final class TurnBased implements GameComponent, CommandEncoder {
     ENGLISH.put("tb.claimed", "The game was claimed on time.");
     ENGLISH.put("tb.bot", "A bot plays a side in this game, so it stays on this computer: bot games are never turn-based.");
     ENGLISH.put("tb.fewSides", "This game needs two or more sides for turn-based play.");
+    ENGLISH.put("tb.warn.tap", "This version of Vassal does not let the module follow the game's moves, so it can't be played turn-based.");
     ENGLISH.put("tb.warn.save", "The game could not be saved for the server.");
     ENGLISH.put("tb.warn.startFailed", "Could not start the turn-based game: {0}");
     ENGLISH.put("tb.warn.claimFailed", "Could not claim the game: {0}");

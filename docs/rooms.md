@@ -19,9 +19,9 @@ A **Turn-based** button on the toolbar, with:
 - Bot games are never turn-based: they stay on one computer.
 
 ## How it works
-- **What travels is Vassal's own commands.** `RoomLogger` (in the buildFile in place of Vassal's BasicLogger) sees
-  every command this player makes: moves by the module's own code, Vassal's drags and menus, chat, Fair Play rolls. A
-  short pause (1.5 seconds) after the last one, they are sent as one move. Every other computer executes and logs it,
+- **What travels is Vassal's own commands.** `LogTap` sees every command Vassal logs (Vassal has no listener for it,
+  so its logger's list is wrapped once; a module's own Undo hook can listen there too): moves by the module's own
+  code, Vassal's drags and menus, chat, Fair Play rolls. A short pause (1.5 seconds) after the last one, they are sent as one move. Every other computer executes and logs it,
   as if it had come over Vassal's server.
 - **The start:** the game as it stood when it was started (a saved game) is the room's first actions; joining loads it.
 - **Parts:** a room action holds at most 8,000 characters, so each payload is compressed and cut into parts
@@ -46,7 +46,6 @@ TurnBased.start(new TurnBased.Host() {
 ```
 Optional: `label()` (the scenario), `sides()`, `turn()`, `bot()`, `text(key, args)` for translations. The Discord
 status shows "Turn-based · your move" when `DiscordStatus.Host.turnBased()` returns `TurnBased.status()`.
-The module's buildFile must use `vbase.room.RoomLogger` in place of `VASSAL.build.module.BasicLogger`.
 
 ## Not yet
 Anticipated moves (answering ahead for the other side), the game list and invitations by player name (Discord
