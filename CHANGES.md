@@ -2,6 +2,13 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.9.0: pending moves
+- `vbase.pending`: pending moves. Modules report waiting games (`Pending.report`), a game server
+  (`Pending.server`) or a watched folder of move files (`Pending.watch`); the helper (`Install.ensure`) shows the
+  count in the menu bar or tray, outside Vassal. No Vassal classes. See docs/pending-moves.md.
+- **Both cores:** nothing required. To take it up: an opt-in badge preference (off by default), `Install.ensure(true)`
+  at load when on, `Install.uninstall()` when turned off, and the family's sources (docs/pending-moves.md).
+
 ## v0.8.1: Sealed.wanted()
 - `vbase.sealed.Sealed.wanted()`: whether a choice made now would be sealed, so a module can keep a side's moves on its
   own computer until it seals (2nd Fleet). **vassal-module-core:** sync. **cc-ue-core:** nothing required.
