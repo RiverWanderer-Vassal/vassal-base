@@ -2,6 +2,13 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## Unreleased: undo and redo
+- `vbase.undo` (`Undo`, `UndoRedo`, `Texts`, `VassalSteps`) and `vbase.ui.ReadableButton`: the C&C UE Undo and Redo
+  standard for every module (docs/undo.md; Mark, 9 Dec 2026). Ported from cc-ue-core `ccue.engine.Undo`,
+  `ccue.ui.UndoRedo` and `ReadableButton`, which keep working as they are.
+- **vassal-module-core:** sync; core-rules gets the standard; each module conforms (its steps' side and reveals).
+- **cc-ue-core:** nothing required; it may later call `vbase.undo` in place of its own copies.
+
 ## v0.1.1
 - `vbase.vassalfix.DockName`: no Dock-name restart when the system property `vbase.test` is true. On a Mac with
   a display the restart halted the test process after its first check, and the run still ended "OK".
