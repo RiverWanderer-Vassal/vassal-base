@@ -18,10 +18,7 @@ import vbase.fair.FairPlay;
 
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
-import java.io.ByteArrayInputStream;
-import java.io.File;
 import java.net.http.WebSocket;
-import java.nio.file.Files;
 import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -334,13 +331,10 @@ public final class TurnBased implements GameComponent, CommandEncoder {
     for (String s : sides) { seats.put(seatId(s), seatId(s)); sideOf.put(seatId(s), s); }
     final String first = host.awaiting();
     final String mySeat = seatId(side);
+    // the game as it stands, as Vassal sends it to a player who joins a live game (Synchronize); no save dialog
     final byte[] start;
-    try {
-      final File f = File.createTempFile("vbase-room", ".vsav");
-      try { gm.getGameState().saveGame(f); start = Files.readAllBytes(f.toPath()); }
-      finally { Files.deleteIfExists(f.toPath()); }
-    }
-    catch (Exception e) { done.accept(t("tb.warn.save")); return; }
+    try { start = gm.encode(gm.getGameState().getRestoreCommand()).getBytes(java.nio.charset.StandardCharsets.UTF_8); }
+    catch (RuntimeException e) { done.accept(t("tb.warn.save")); return; }
     final String engine = engine(), label = label();
     final String fairGame = FairPlay.gameId();
     net.execute(() -> {
@@ -420,8 +414,13 @@ public final class TurnBased implements GameComponent, CommandEncoder {
     if (startPos == null || startPos.kind != Frames.START) { say.accept(t("tb.join.noStart")); return; }
     final String mySeat = pick; final int startParts = k;
     try {
-      game = null;   // loading must not send anything
-      GameModule.getGameModule().getGameState().loadGameInForeground(t("tb.join.fileName"), new ByteArrayInputStream(startPos.bytes));
+      // the starting position replaces any game open here, as Vassal's Synchronize does
+      game = null;
+      final GameModule gm = GameModule.getGameModule();
+      final Command c = gm.decode(startPos.text());
+      if (c == null) throw new IllegalStateException(t("tb.join.noStart"));
+      applying = true;
+      try { c.execute(); } finally { applying = false; }
     }
     catch (Exception e) { say.accept(t("tb.join.failed", e.getMessage())); return; }
     sideOf.clear();
@@ -745,7 +744,6 @@ public final class TurnBased implements GameComponent, CommandEncoder {
     ENGLISH.put("tb.join.full", "Every side of this game is taken.");
     ENGLISH.put("tb.join.side", "Your side:");
     ENGLISH.put("tb.join.noStart", "The game on the server has no starting position.");
-    ENGLISH.put("tb.join.fileName", "Turn-based game");
     ENGLISH.put("tb.join.claim", "Turn-based: your side could not be claimed: {0}");
     ENGLISH.put("tb.pass.title", "Pass the move");
     ENGLISH.put("tb.pass.ask", "Pass the move to:");
