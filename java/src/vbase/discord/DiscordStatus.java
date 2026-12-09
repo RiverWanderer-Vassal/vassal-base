@@ -45,6 +45,8 @@ public final class DiscordStatus implements GameComponent {
   public static final String VASSAL_IMAGE = "vassal";
 
   public static final String PREF_KEY = "DiscordStatus";
+  /** The stored levels. The turn level is stored as "battle", as the C&amp;C modules store it: keep it, so a player's setting
+   *  carries over between modules. */
   public static final String NOTHING = "nothing", GAME = "game", TURN = "battle", EVERYTHING = "everything";
   static final String[] LEVELS = {NOTHING, GAME, TURN, EVERYTHING};
   public static final String SYSTEM_PROPERTY = "VASSAL.discord";
