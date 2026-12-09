@@ -76,6 +76,30 @@ public final class RoomServiceTest {
     expect("Red to move again", st.awaiting.seat, "Red");
     expect("both seats claimed", st.seats.stream().allMatch(x -> x.claimed), true);
 
+    // The pending-moves helper's read-only key: needs the stand-in Discord of fairplay-service's discord-smoke.mjs
+    // (-Dvbase.standIn=true, with wrangler dev started as that script says).
+    if (System.getProperty("vbase.standIn") != null) {
+      final String sec = red.notesSecret(), base = DiceService.url.replaceAll("/+$", "");
+      final String link = RoomLink.Notes.linkUrl(DiceService.url, sec);
+      final String state = java.net.URLDecoder.decode(link.replaceAll(".*[?&]state=([^&]*).*", "$1"), "UTF-8");
+      final java.net.HttpURLConnection cb = (java.net.HttpURLConnection) new java.net.URL(base + "/discord/callback?code=a&state="
+        + java.net.URLEncoder.encode(state, "UTF-8")).openConnection();
+      expect("signed in with the stand-in Discord", cb.getResponseCode(), 200);
+      final String g2 = DiceService.newGame(System.getProperty("vbase.diceModule", "Waterloo200"), "vassal-base badge test");
+      final RoomLink l2 = new RoomLink(g2);
+      l2.open("Example Game 1.0", "Scenario 2", seats, "Red", 0);
+      l2.claim("Red", red.seatToken(g2), "Anna", RoomLink.Notes.hash(sec));
+      final String key = RoomLink.Players.waitKey(DiceService.url, sec, System.getProperty("vbase.diceModule", "Waterloo200"));
+      final java.net.HttpURLConnection w = (java.net.HttpURLConnection) new java.net.URL(base + "/players/waiting").openConnection();
+      w.setRequestProperty("Authorization", "Bearer " + key);
+      final String body = new String(w.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+      expect("the helper's key lists the game on Red's move", body.contains("\"" + g2 + "\"") && body.contains("Scenario 2"), true);
+      RoomLink.Players.dropWaitKeys(DiceService.url, sec);
+      final java.net.HttpURLConnection w2 = (java.net.HttpURLConnection) new java.net.URL(base + "/players/waiting").openConnection();
+      w2.setRequestProperty("Authorization", "Bearer " + key);
+      expect("a dropped key reads nothing", w2.getResponseCode(), 401);
+    }
+
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
     System.exit(fails == 0 ? 0 : 1);
   }

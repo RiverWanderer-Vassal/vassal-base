@@ -54,8 +54,10 @@ Pending-moves badge (`vbase.pending`, off by default): while the player has the 
 `TurnBased.badge("examplegame", "Example Game")` (and `TurnBased.badge(null, null)` plus `Pending.remove("examplegame")`
 when they turn it off). Turn-based play then reports this module's games waiting on the player: all of them from the
 service's game list when they are signed in with Discord, otherwise just the game open here. It reports when a game
-opens, after each move either way and every five minutes; each game opens the service's turn-based page for it. The
-helper cannot ask the service itself while the module is closed yet (that needs a read-only player key on the service).
+opens, after each move either way and every five minutes; each game opens the service's turn-based page for it.
+Signed in, the module also gives the helper a read-only key (`POST /players/waitkey`, one per computer and module), so
+the helper asks the service itself (`GET /players/waiting`, every five minutes) while the module is closed. Turning the
+badge off drops this computer's keys. A service without the key endpoint leaves the module's own reports only.
 
 ## Not yet
 Anticipated moves (answering ahead for the other side), the game list and invitations by player name (Discord
