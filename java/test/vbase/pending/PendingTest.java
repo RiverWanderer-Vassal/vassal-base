@@ -284,6 +284,17 @@ public final class PendingTest {
       new String[] {a384 + "/Contents/MacOS/jre/bin/java", a384 + "/Contents/MacOS/jre/bin/java -classpath " + a384 + "/Contents/Resources/Java/Vengine.jar VASSAL.launch.ModuleManager"},
       new String[] {"/usr/bin/java", "/usr/bin/java -cp " + apps.resolve("VASSAL BigMac.app") + "/x.jar VASSAL.launch.Player"},
       new String[] {"/bin/zsh", "/bin/zsh"}));
+    // as macOS reports them (iMac, 9 Dec 2026): a relative program, the app only in -Duser.dir; the helper itself runs
+    // the app's Java too, and must not count
+    final List<Installs.Copy> macs2 = Installs.find(Arrays.asList(apps), "mac");
+    final String a3730 = apps.resolve("VASSAL 3.7.30.app").toString();
+    Installs.markRunning(macs2, Arrays.asList(
+      new String[] {"Contents/MacOS/jre/bin/java", "Contents/MacOS/jre/bin/java -Duser.home=/Users/x -Duser.dir=" + a3730
+        + "/Contents/MacOS/../.. -Xdock:name=VASSAL -classpath Contents/Resources/Java/Vengine.jar VASSAL.launch.ModuleManager"},
+      new String[] {"/bin/bash", "/bin/bash " + a3730 + "/Contents/MacOS/VASSAL.sh"},
+      new String[] {a384 + "/Contents/MacOS/jre/bin/java", a384 + "/Contents/MacOS/jre/bin/java -Xmx64m -jar /x/vassal-pending-helper.jar"}));
+    expect("running Module Manager as macOS reports it", macs2,
+      "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4, Vassal 3.8.4 (VASSAL BigMac), Vassal 3.7.30 (running)]");
     expect("running Module Manager marked", macs, "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4 (running), Vassal 3.8.4 (VASSAL BigMac), Vassal 3.7.30]");
     final List<Installs.Copy> wins = Installs.find(Arrays.asList(progFiles), "win");
     final String w384 = progFiles.resolve("VASSAL-3.8.4").toString();
