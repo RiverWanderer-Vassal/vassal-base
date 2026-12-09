@@ -1,8 +1,12 @@
 # Pending moves: the badge helper
 
-A small program of its own, outside Vassal, that shows how many games wait on the player: a red count in the Mac
-menu bar (the system tray on Windows and Linux), a list of the games, each one opening when clicked, and a
-notice when a new one arrives. It stays after every module has closed and starts again at login.
+A small program of its own, outside Vassal, that shows when games wait on the player: a mark in the Mac menu bar
+(the system tray on Windows and Linux), a list of the games, each one opening when clicked, and a notice when a
+new one arrives. It stays after every module has closed and starts again at login.
+
+The mark is the Vassal Plus icon (art/vassal-plus): faded when nothing waits, with a red dot when games wait. It
+shows no number, as Dropbox shows its alerts: the tooltip and the menu give the count
+([preview](pending-moves-icon.png)).
 
 There is no separate download: it ships inside any module that supports it. The first such module the player opens
 installs it; a module carrying a newer helper updates it (the running helper restarts itself).
