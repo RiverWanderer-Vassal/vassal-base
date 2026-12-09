@@ -2,6 +2,14 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.11.0: turn-based games feed the pending-moves badge
+- `TurnBased.badge(source, label)`: while the player has the badge on, turn-based play reports this module's games
+  waiting on them to `vbase.pending` (from the service's game list when signed in with Discord, else the open game),
+  when a game opens, after each move and every five minutes. `docs/rooms.md`, "Using it".
+- **vassal-module-core:** sync; where the module's badge switch is on, call `TurnBased.badge(...)` beside
+  `Install.ensure(true)`, and `TurnBased.badge(null, null)` with `Pending.remove(...)` when off. **cc-ue-core:** nothing
+  required.
+
 ## v0.10.1: pending moves greys out a running Vassal
 - `vbase.pending`: the helper's "Open Vassal" items are greyed out, marked "(running)", for a copy of Vassal whose
   Module Manager is already open (`Installs.Copy.running`). Helper version 0.10.1.
