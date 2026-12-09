@@ -2,6 +2,14 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.10.0: Discord options as in the C&C UE modules
+- Tools menu: **Turn-based games…** and **Sign in with Discord…** below Vassal's dividing line (`vbase.ui.ToolsMenu`),
+  worded as CCN UE. Sign in with Discord opens the "Discord notes" window (sign in, Unlink, Refresh, notes for new games
+  and this game), replacing the old one-step "Discord notes when it is my move…". The Discord status preference reads
+  "Show on my Discord status", as CCN UE.
+- **vassal-module-core:** sync. A module that translates `tb.menu.discord` or `tb.discord.link`/`linked` uses the new
+  `tb.tools.*` and `tb.discord.*` keys. **cc-ue-core:** nothing required.
+
 ## v0.9.1: pending moves menu refresh
 - `vbase.pending`: the helper's menu shows a settings change at once (a watched folder added or dropped, notices,
   update checks) and looks again straight away, instead of at the next 20-second tick. Helper version 0.9.1.
