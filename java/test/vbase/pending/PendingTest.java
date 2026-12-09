@@ -37,6 +37,9 @@ public final class PendingTest {
     final Path tmp = Files.createTempDirectory("pending-test");
     final Path pf = tmp.resolve("pending");
     System.setProperty("vbase.pending.folder", pf.toString());
+    // never the player's own folders: app data and home inside the test folder (Install writes there)
+    System.setProperty("vbase.pending.appData", tmp.resolve("appdata").toString());
+    System.setProperty("vbase.pending.home", tmp.resolve("home").toString());
     System.setProperty("vbase.test", "true");
 
     // JSON
@@ -157,6 +160,32 @@ public final class PendingTest {
     final List<String> cmd = Install.command("/j/bin/java", jar);
     expect("helper command runs the jar", cmd.subList(cmd.size() - 2, cmd.size()), Arrays.asList("-jar", jar.toString()));
     expect("under test: installs, never starts", Install.ensure(true).contains("started"), false);
+    expect("installed in the test folder, not the player's", Files.isRegularFile(tmp.resolve("appdata").resolve("Vassal Modules")
+      .resolve("pending-helper").resolve(Install.JAR)), true);
+
+    // the helper's Java: java.home's, never the process's command (a module-named Dock link on a Mac)
+    final Path jh = Path.of(System.getProperty("java.home"), "bin");
+    expect("helper's Java from java.home", Install.javaCommand(),
+      Install.os().equals("win") ? (Files.isRegularFile(jh.resolve("javaw.exe")) ? jh.resolve("javaw.exe") : jh.resolve("java.exe")) : jh.resolve("java"));
+    // the start at login follows Vassal's Java when it moves (a new versioned Vassal app)
+    for (String os : Arrays.asList("mac", "other")) {
+      final Path f = os.equals("mac") ? Install.macPlist() : Install.linuxAutostart();
+      Files.deleteIfExists(f);
+      expect(os + ": start at login written", Install.autostart("/A/VASSAL-3.8.4.app/jre/bin/java", jar, os).contains("written"), true);
+      expect(os + ": unchanged, not rewritten", Install.autostart("/A/VASSAL-3.8.4.app/jre/bin/java", jar, os).contains("written"), false);
+      expect(os + ": Vassal's Java moved, rewritten", Install.autostart("/A/VASSAL-3.8.5.app/jre/bin/java", jar, os).contains("written"), true);
+      final String text = new String(Files.readAllBytes(f));
+      expect(os + ": names the new Java only", text.contains("3.8.5") && !text.contains("3.8.4"), true);
+    }
+    expect("mac: menu bar only", Install.command("/j", jar, "mac").contains("-Dapple.awt.UIElement=true"), true);
+    Install.uninstall();
+    expect("uninstall removes the start at login", Files.exists(Install.macPlist()) || Files.exists(Install.linuxAutostart()), false);
+
+    // a server's headers may hold a token: the source files are the player's alone
+    Pending.server("tok", "Tok", "https://example.invalid/w", 300, Map.of("Authorization", "Bearer x"));
+    if (Files.getFileStore(Pending.file("tok")).supportsFileAttributeView("posix")) {
+      expect("source file owner-only", java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(Pending.file("tok"))), "rw-------");
+    }
 
     deleteAll(tmp.toFile());
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");

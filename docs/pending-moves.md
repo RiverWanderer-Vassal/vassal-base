@@ -38,8 +38,21 @@ Pending.remove("ccn");                                 // the player turned the 
   Dropbox folder). Each file that matches the glob and changed after `seen` is a game waiting; the module moves
   `seen` on when the player has dealt with them (e.g. as it closes).
 
+A server's headers may carry a player token. The source files are the player's alone: owner read and write only
+where the system has POSIX permissions (Mac, Linux); on Windows they sit in the user's own AppData. The token is
+kept as written there, not in a keychain: give the helper a token that can only read the player's waiting games.
+
+The helper runs on `java.home`'s Java, never the process's command (with the Dock-name fix that is a link named
+after a module). Vassal's Java lives inside a versioned install, so every `Install.ensure` rewrites the start at
+login when that path has changed.
+
 By hand, from any copy of the package: `java -cp vassal-pending-helper.jar vbase.pending.Install status|install|uninstall`.
 
 ## Still to do in the cores
-A preference to turn the badge on and off (Preferences, General), `Install.ensure` at load, and each family's
-sources: the C&C UE server rooms (`server` or `report`) and a watched folder for play by email.
+- **Opt-in.** Installing puts a login item on the player's computer, so it needs their clear yes: a preference
+  (Preferences, General), **off by default**, or a question asked once. Only when it is on does the module call
+  `Install.ensure(true)` at load; turning it off calls `Install.uninstall()` (and `Pending.remove` for the module's
+  source). Whether Mark's own modules default it on is his call.
+- Each family's sources: the C&C UE server rooms (`server` or `report`) and a watched folder for play by email.
+- Module tests set `vbase.test=true`: `Install` then writes files only (no registry, launchctl or start), and
+  `vbase.pending.appData` / `vbase.pending.home` keep them out of the player's own folders.

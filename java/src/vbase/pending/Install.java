@@ -11,7 +11,6 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -25,6 +24,11 @@ import java.util.jar.Manifest;
  * Run key on Windows, an autostart entry on Linux) with the Java the module runs on, and it is started. A module
  * carrying an older or equal helper leaves a newer one alone; a newer one replaces it, and the running helper
  * restarts itself on seeing its jar change.
+ * <p>
+ * Installing puts a login item on the player's computer, so a module calls {@link #ensure} only after the player
+ * has said yes (a preference, off until they turn it on, or asked once), and calls {@link #uninstall} when they turn
+ * it off. Under test ({@code vbase.test}) it writes files only (moved by {@code vbase.pending.appData} and
+ * {@code vbase.pending.home}): no registry, no launchctl, no start.
  * <p>
  * Never throws; returns what happened, for the module's errorLog.
  */
@@ -94,7 +98,10 @@ public final class Install {
       Files.createDirectories(Pending.folder());
       Files.write(Pending.folder().resolve("quit"), new byte[0]);
       final String os = os();
-      if (os.equals("mac")) {
+      if (Boolean.getBoolean("vbase.test")) {
+        Files.deleteIfExists(macPlist());
+        Files.deleteIfExists(linuxAutostart());
+      } else if (os.equals("mac")) {
         final Path plist = macPlist();
         run("launchctl", "bootout", "gui/" + uid(), plist.toString());
         Files.deleteIfExists(plist);
@@ -160,22 +167,28 @@ public final class Install {
     Files.move(tmp, jar, StandardCopyOption.REPLACE_EXISTING);
   }
 
-  /** The Java this module runs on (Vassal's own), javaw on Windows so no console shows. */
+  /**
+   * The Java this module runs on (Vassal's own), from java.home: not the process's command, which on a Mac with the
+   * Dock-name fix is a link named after a module (vbase.vassalfix.DockName). javaw on Windows, so no console shows.
+   * Vassal's Java sits inside a versioned install, so {@link #ensure} rewrites the start at login whenever this
+   * changes.
+   */
   static String javaCommand() {
-    final Optional<String> c = ProcessHandle.current().info().command();
-    Path j = c.isPresent() ? Path.of(c.get()) : Path.of(System.getProperty("java.home"), "bin", "java");
+    final Path bin = Path.of(System.getProperty("java.home"), "bin");
     if (os().equals("win")) {
-      final Path w = j.resolveSibling("javaw.exe");
-      if (Files.isRegularFile(w)) j = w;
+      final Path w = bin.resolve("javaw.exe");
+      return (Files.isRegularFile(w) ? w : bin.resolve("java.exe")).toString();
     }
-    return j.toString();
+    return bin.resolve("java").toString();
   }
 
-  static List<String> command(String java, Path jar) {
+  static List<String> command(String java, Path jar) { return command(java, jar, os()); }
+
+  static List<String> command(String java, Path jar, String os) {
     final List<String> c = new ArrayList<>();
     c.add(java);
     c.add("-Xmx64m");
-    if (os().equals("mac")) {
+    if (os.equals("mac")) {
       c.add("-Dapple.awt.UIElement=true");   // menu bar only, no Dock icon
       c.add("-Xdock:name=" + NAME);
     }
@@ -184,18 +197,27 @@ public final class Install {
     return c;
   }
 
+  /** The home folder; {@code vbase.pending.home} moves it (tests). */
+  static Path home() {
+    final String h = System.getProperty("vbase.pending.home");
+    return Path.of(h != null && !h.isEmpty() ? h : System.getProperty("user.home"));
+  }
+
   static Path macPlist() {
-    return Path.of(System.getProperty("user.home"), "Library", "LaunchAgents", MAC_ID + ".plist");
+    return home().resolve("Library").resolve("LaunchAgents").resolve(MAC_ID + ".plist");
   }
 
   static Path linuxAutostart() {
-    return Path.of(System.getProperty("user.home"), ".config", "autostart", "vassal-pending-helper.desktop");
+    return home().resolve(".config").resolve("autostart").resolve("vassal-pending-helper.desktop");
   }
 
   /** Writes the start at login, if it changed (a Vassal update can move its Java). */
   static String autostart(String java, Path jar) throws IOException, InterruptedException {
-    final List<String> cmd = command(java, jar);
-    final String os = os();
+    return autostart(java, jar, os());
+  }
+
+  static String autostart(String java, Path jar, String os) throws IOException, InterruptedException {
+    final List<String> cmd = command(java, jar, os);
     if (os.equals("mac")) {
       final StringBuilder b = new StringBuilder();
       b.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
@@ -209,6 +231,7 @@ public final class Install {
     if (os.equals("win")) {
       final StringBuilder v = new StringBuilder();
       for (String s : cmd) v.append(v.length() == 0 ? "" : " ").append('"').append(s).append('"');
+      if (Boolean.getBoolean("vbase.test")) return "starts at login (Run key, not written under test)";
       run("reg", "add", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "/v", NAME, "/t", "REG_SZ", "/d", v.toString(), "/f");
       return "starts at login (Run key)";
     }

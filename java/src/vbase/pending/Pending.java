@@ -29,7 +29,9 @@ import java.util.Map;
  * </ul>
  * The folder is {@code ~/Library/Application Support/Vassal Modules/pending} on a Mac, {@code %APPDATA%\Vassal
  * Modules\pending} on Windows and {@code ~/.local/share/Vassal Modules/pending} elsewhere; the system property
- * {@code vbase.pending.folder} moves it (tests). Writing works whether the helper runs or not. Never throws: a module
+ * {@code vbase.pending.folder} moves it, and {@code vbase.pending.appData} moves the whole app data folder (tests).
+ * The files are the player's alone (owner read and write only, where the system has POSIX permissions), as a
+ * server's headers may hold a player token. Writing works whether the helper runs or not. Never throws: a module
  * must not fail because its report could not be written; the methods return false then.
  */
 public final class Pending {
@@ -50,6 +52,8 @@ public final class Pending {
 
   /** The per-user application data folder of this system. */
   static Path appData() {
+    final String o = System.getProperty("vbase.pending.appData");
+    if (o != null && !o.isEmpty()) return Path.of(o);
     final String os = System.getProperty("os.name", "").toLowerCase();
     final Path home = Path.of(System.getProperty("user.home"));
     if (os.contains("mac")) return home.resolve("Library").resolve("Application Support");
@@ -176,11 +180,24 @@ public final class Pending {
     }
   }
 
+  /** Owner read and write only, where the file system has POSIX permissions (not on Windows, where a user's
+   * AppData is already the user's own). */
+  static void ownerOnly(Path f) {
+    try {
+      if (Files.getFileStore(f).supportsFileAttributeView("posix")) {
+        Files.setPosixFilePermissions(f, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+      }
+    } catch (IOException | RuntimeException x) {
+      // left as the system made it
+    }
+  }
+
   /** Writes through a temporary file and a rename, so the helper never reads half a file. */
   static void writeAtomically(Path f, String text) throws IOException {
     Files.createDirectories(f.getParent());
     final Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
     Files.write(tmp, text.getBytes(StandardCharsets.UTF_8));
+    ownerOnly(tmp);
     try {
       Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     } catch (AtomicMoveNotSupportedException x) {
