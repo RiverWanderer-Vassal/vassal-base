@@ -32,6 +32,12 @@ public final class Collector {
   interface Fetch { String get(String url, Map<String, String> headers) throws IOException; }
   private final Fetch fetch;
 
+  /** The largest source file read, and the most games one source may list. */
+  static final long MAX_FILE = 256 * 1024;
+  static final int MAX_ENTRIES = 50;
+  /** The longest a server may take, all told. */
+  static final long DEADLINE_MS = 20_000;
+
   /** The last problem per source (unreadable file, server down), for the helper's menu; empty when all is well. */
   public final Map<String, String> problems = new LinkedHashMap<>();
 
@@ -73,7 +79,13 @@ public final class Collector {
     final Path dir = folder.resolve("sources");
     if (Files.isDirectory(dir)) {
       try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.json")) {
-        for (Path f : ds) collectSource(f, now, askServers, out);
+        for (Path f : ds) {
+          try {
+            collectSource(f, now, askServers, out);
+          } catch (Throwable t) {   // one bad source never stops the others (a StackOverflowError included)
+            problems.put(f.getFileName().toString(), "skipped: " + t);
+          }
+        }
       } catch (IOException x) {
         problems.put("", "cannot read " + dir + ": " + x.getMessage());
       }
@@ -85,7 +97,7 @@ public final class Collector {
         w.put("folder", f);
         w.put("pattern", Settings.MOVE_FILES);
         w.put("game", Path.of(f).getFileName() == null ? f : Path.of(f).getFileName().toString());
-        w.put("seen", fe.getValue());
+        w.put("seen", 0L);   // what was there when added is in settings.opened (dealt with)
         scan("folder", "Watched folder", w, out);
       }
       out.removeIf(i -> i.entry.open != null && i.entry.since > 0 && settings.dealtWith(i.entry.open, i.entry.since));
@@ -102,6 +114,7 @@ public final class Collector {
     final String name = f.getFileName().toString().replaceFirst("\\.json$", "");
     final Map<?, ?> m;
     try {
+      if (Files.size(f) > MAX_FILE) throw new IOException("over " + MAX_FILE / 1024 + " KB");
       final Object o = Json.parse(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
       if (!(o instanceof Map)) throw new IllegalArgumentException("not an object");
       m = (Map<?, ?>) o;
@@ -124,9 +137,10 @@ public final class Collector {
       if (cache != null && Json.num(cache, "checked", 0) > reported) waiting = Json.list(cache, "waiting");
       if (cache != null && Json.str(cache, "error") != null) problems.put(name, "server: " + Json.str(cache, "error"));
     }
+    int count = 0;
     for (Object o : waiting) {
       final Entry e = Entry.fromMap(o);
-      if (e != null) out.add(new Item(name, label, e));
+      if (e != null && count++ < MAX_ENTRIES) out.add(new Item(name, label, e));
     }
     for (Object o : Json.list(m, "watch")) if (o instanceof Map) scan(name, label, (Map<?, ?>) o, out);
   }
@@ -187,7 +201,7 @@ public final class Collector {
     final PathMatcher pm = FileSystems.getDefault().getPathMatcher("glob:" + pattern);
     try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir)) {
       for (Path p : ds) {
-        if (!Files.isRegularFile(p) || !pm.matches(p.getFileName())) continue;
+        if (!Files.isRegularFile(p, java.nio.file.LinkOption.NOFOLLOW_LINKS) || !pm.matches(p.getFileName())) continue;
         final long t = Files.getLastModifiedTime(p).toMillis();
         if (t <= seen) continue;
         final String fn = p.getFileName().toString();
@@ -215,7 +229,8 @@ public final class Collector {
   private Map<?, ?> askIfDue(String source, Map<?, ?> s, long now) {
     final Map<?, ?> old = readCache(source);
     final long every = Math.max(60, Json.num(s, "every", 300)) * 1000L;
-    if (old != null && now - Json.num(old, "tried", 0) < every) return old;
+    final long tried = old == null ? 0 : Json.num(old, "tried", 0);
+    if (old != null && now - tried < every && tried <= now) return old;   // a clock set back counts as due
     final String url = Json.str(s, "url");
     if (url == null) return old;
     final Map<String, String> headers = new LinkedHashMap<>();
@@ -224,7 +239,7 @@ public final class Collector {
     final Map<String, Object> c = new LinkedHashMap<>();
     c.put("tried", now);
     try {
-      final Object o = Json.parse(fetch.get(url, headers));
+      final Object o = Json.parse(withDeadline(url, headers));
       if (!(o instanceof Map)) throw new IOException("the answer is not an object");
       final List<Object> l = new ArrayList<>();
       for (Object e : Json.list((Map<?, ?>) o, "waiting")) {
@@ -249,11 +264,49 @@ public final class Collector {
     return c;
   }
 
-  static String httpGet(String url, Map<String, String> headers) throws IOException {
-    if (!url.startsWith("https://") && !url.startsWith("http://localhost") && !url.startsWith("http://127.0.0.1")) {
-      throw new IOException("only https servers are asked");
+  /** Fetches on its own thread with a total deadline, so a server that drips bytes cannot hold the helper. */
+  private String withDeadline(String url, Map<String, String> headers) throws IOException {
+    final java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+      final Thread t = new Thread(r, "pending-fetch");
+      t.setDaemon(true);
+      return t;
+    });
+    try {
+      return ex.submit(() -> fetch.get(url, headers)).get(DEADLINE_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+    } catch (java.util.concurrent.TimeoutException x) {
+      throw new IOException("no answer within " + DEADLINE_MS / 1000 + " s");
+    } catch (java.util.concurrent.ExecutionException x) {
+      final Throwable c = x.getCause();
+      throw c instanceof IOException ? (IOException) c : new IOException(String.valueOf(c));
+    } catch (InterruptedException x) {
+      Thread.currentThread().interrupt();
+      throw new IOException("interrupted");
+    } finally {
+      ex.shutdownNow();
     }
+  }
+
+  /**
+   * Whether the helper may ask this address: https to any host, or plain http only to this computer itself (exact
+   * host, no user part). Checked on the parsed address, never its spelling (Fable review: "http://localhost.evil.com"
+   * passed a prefix test).
+   */
+  static boolean askable(String url) {
+    try {
+      final java.net.URI u = new java.net.URI(url);
+      if (u.getHost() == null || u.getRawUserInfo() != null) return false;
+      if ("https".equalsIgnoreCase(u.getScheme())) return true;
+      final String h = u.getHost().toLowerCase();
+      return "http".equalsIgnoreCase(u.getScheme()) && (h.equals("localhost") || h.equals("127.0.0.1") || h.equals("[::1]"));
+    } catch (Exception x) {
+      return false;
+    }
+  }
+
+  static String httpGet(String url, Map<String, String> headers) throws IOException {
+    if (!askable(url)) throw new IOException("only https servers are asked");
     final HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+    c.setInstanceFollowRedirects(false);   // never carry a token to another address
     c.setConnectTimeout(10000);
     c.setReadTimeout(15000);
     c.setRequestProperty("Accept", "application/json");

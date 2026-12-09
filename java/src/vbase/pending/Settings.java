@@ -72,6 +72,17 @@ final class Settings {
     Pending.writeAtomically(file, Json.write(m));
   }
 
+  /**
+   * Starts watching a folder. The move files already there are not new moves (they count as dealt with); anything that
+   * arrives later counts, whatever its date (cloud sync keeps the sender's time; Fable review, 9 Dec 2026).
+   */
+  void addFolder(String dir, long now) throws IOException {
+    folders.put(dir, now);
+    try (java.nio.file.DirectoryStream<Path> ds = Files.newDirectoryStream(Path.of(dir), MOVE_FILES)) {
+      for (Path p : ds) opened.put(p.toString(), Files.getLastModifiedTime(p).toMillis());
+    }
+  }
+
   /** Whether a move file was opened from the menu and has not changed since. */
   boolean dealtWith(String path, long modified) {
     final Long t = opened.get(path);

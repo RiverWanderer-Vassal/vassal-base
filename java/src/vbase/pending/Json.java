@@ -84,9 +84,13 @@ public final class Json {
     b.append('"');
   }
 
+  /** The deepest nesting accepted: deeper text is refused, never a stack overflow. */
+  static final int MAX_DEPTH = 64;
+
   private static final class P {
     final String s;
     int i;
+    int depth;
     P(String s) { this.s = s; }
 
     IllegalArgumentException err(String what) { return new IllegalArgumentException("JSON: " + what + " at " + i); }
@@ -96,8 +100,14 @@ public final class Json {
     Object value() {
       if (i >= s.length()) throw err("no value");
       final char c = s.charAt(i);
-      if (c == '{') return obj();
-      if (c == '[') return arr();
+      if (c == '{' || c == '[') {
+        if (++depth > MAX_DEPTH) throw err("nested too deep");
+        try {
+          return c == '{' ? obj() : arr();
+        } finally {
+          depth--;
+        }
+      }
       if (c == '"') return string();
       if (s.startsWith("true", i)) { i += 4; return Boolean.TRUE; }
       if (s.startsWith("false", i)) { i += 5; return Boolean.FALSE; }

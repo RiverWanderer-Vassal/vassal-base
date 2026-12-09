@@ -52,11 +52,31 @@ login when that path has changed.
 
 By hand, from any copy of the package: `java -cp vassal-pending-helper.jar vbase.pending.Install status|install|uninstall`.
 
+## Safety (Fable review, 9 Dec 2026)
+- **What a click opens:** only Vassal saves and logs (`.vsav`, `.vlog`) that are regular local files (no links, no
+  network shares), and `https` pages. Never a module, a program or another kind of link, whatever a source file or a
+  game server says.
+- **Servers:** `https` to any host, plain `http` only to this computer (exact host). No redirects are followed, so
+  headers never reach another address. Each answer has 20 seconds all told, at most 1 MB, nesting at most 64 deep.
+- **Files:** a source file over 256 KB, or one that cannot be read, is that source's problem only; at most 50 games
+  per source. The pending folders are the player's alone (owner only, where POSIX), written through private temporary
+  files under a lock, so two Vassal windows never lose each other's changes.
+- **Updates:** full releases only (never pre-releases or drafts); the page opened is built by the helper from the
+  repository and the tag, never taken from GitHub's answer. GitHub is asked once a day (an hour after a failure) and
+  sees the player's address and which release lists are read; the Settings item turns online checks off.
+- **The helper jar** is named per version and never overwritten while running (Windows locks it); `current.txt` names
+  the one to run. A module never replaces a helper of the same or a newer version. Any module (or anything else
+  running as the player) can install its own helper: that is persistence as the player, not more rights.
+- **Start at login** names the Java of the Vassal that installed it; after Vassal moves, the next module that calls
+  `Install.ensure` writes the new path. Until then the helper does not start at login.
+- Not yet run on Windows or Linux desktops; Windows writes the Run value through `reg import`.
+
 ## Still to do in the cores
 - **Opt-in.** Installing puts a login item on the player's computer, so it needs their clear yes: a preference
   (Preferences, General), **off by default**, or a question asked once. Only when it is on does the module call
-  `Install.ensure(true)` at load; turning it off calls `Install.uninstall()` (and `Pending.remove` for the module's
-  source). Whether Mark's own modules default it on is his call.
+  `Install.ensure(true)` at load; turning it off calls `Pending.remove` for the module's own source only: other
+  modules may still use the helper. The player stops the helper itself from its own Settings (Start at login) or
+  Quit; `Install.uninstall()` is for a deliberate "remove the helper" command. Whether Mark's own modules default it on is his call.
 - Each family's sources: the C&C UE server rooms (`server` or `report`) and a watched folder for play by email.
 - Module tests set `vbase.test=true`: `Install` then writes files only (no registry, launchctl or start), and
   `vbase.pending.appData` / `vbase.pending.home` keep them out of the player's own folders.

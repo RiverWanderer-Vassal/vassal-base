@@ -65,21 +65,23 @@ public final class Helper {
   private static Settings settings;
   private static final Set<String> known = new HashSet<>();
   private static boolean first = true;
-  private static long jarTime;
   private static Path jar;
 
   public static void main(String[] args) throws Exception {
     folder = Pending.folder();
     Files.createDirectories(folder);
     final RandomAccessFile lockFile = new RandomAccessFile(folder.resolve("helper.lock").toFile(), "rw");
-    final FileLock lock = lockFile.getChannel().tryLock();
+    FileLock lock = null;
+    for (int k = 0; k < 20 && lock == null; k++) {   // a helper being replaced may still hold it for a moment
+      lock = lockFile.getChannel().tryLock();
+      if (lock == null) Thread.sleep(500);
+    }
     if (lock == null) {
       log("another helper is running; leaving");
       return;
     }
     Files.deleteIfExists(folder.resolve("quit"));
     jar = ownJar();
-    jarTime = jar == null ? 0 : Files.getLastModifiedTime(jar).toMillis();
     log("helper " + VERSION + " starting, folder " + folder + ", java " + System.getProperty("java.version"));
     if (GraphicsEnvironment.isHeadless() || !SystemTray.isSupported()) {
       log("no menu bar or tray on this system; leaving");
@@ -98,8 +100,9 @@ public final class Helper {
         System.exit(1);
       }
     });
+    final FileLock held = lock;
     final ScheduledExecutorService ex = Executors.newSingleThreadScheduledExecutor();
-    ex.scheduleWithFixedDelay(() -> tick(lock), 0, TICK_SECONDS, TimeUnit.SECONDS);
+    ex.scheduleWithFixedDelay(() -> tick(held), 0, TICK_SECONDS, TimeUnit.SECONDS);
   }
 
   /** Reads the folder and shows the result; restarts or quits when asked. Never throws (it would stop the timer). */
@@ -110,18 +113,21 @@ public final class Helper {
         Files.deleteIfExists(folder.resolve("quit"));
         System.exit(0);
       }
-      if (jar != null && Files.isRegularFile(jar) && Files.getLastModifiedTime(jar).toMillis() != jarTime) {
-        restart(lock);
+      // a module installed a newer helper: current.txt names another jar (on a Mac, Install restarts it through
+      // launchd itself; elsewhere this helper starts the new one and leaves)
+      final Path cur = Install.currentJar();
+      if (jar != null && cur != null && !cur.equals(jar) && !Install.os().equals("mac")) {
+        restart(lock, cur);
         return;
       }
-      settings.load();
+      final Settings snap = new Settings(folder).load();   // the tick's own copy: the menu's changes happen on the EDT
       final long now = System.currentTimeMillis();
-      final List<Collector.Item> items = collector.collect(now, true, settings);
+      final List<Collector.Item> items = collector.collect(now, true, snap);
       final List<String> problems = new ArrayList<>();
       collector.problems.forEach((k, v) -> problems.add((k.isEmpty() ? "" : k + ": ") + v));
       final List<Installs.Copy> copies = Installs.find();
       final List<Updates.Update> ups = updates.find(now, settings.checkUpdates,
-        copies.isEmpty() ? "" : copies.get(0).version, settings);
+        copies.isEmpty() ? "" : copies.get(0).version, snap);
       final List<Collector.Recent> recent = collector.recent(8);
       final List<Collector.Item> fresh = new ArrayList<>();
       final Set<String> seenNow = new HashSet<>();
@@ -132,8 +138,7 @@ public final class Helper {
       known.clear();
       known.addAll(seenNow);
       first = false;
-      final boolean startsAtLogin = Install.startsAtLogin();
-      EventQueue.invokeLater(() -> show(new View(items, problems, fresh, ups, recent, copies, startsAtLogin)));
+      EventQueue.invokeLater(() -> show(new View(items, problems, fresh, ups, recent, copies, snap)));
     } catch (Throwable t) {
       log("tick failed: " + trace(t));
     }
@@ -147,16 +152,26 @@ public final class Helper {
     final List<Updates.Update> updates;
     final List<Collector.Recent> recent;
     final List<Installs.Copy> copies;
-    final boolean startsAtLogin;
+    final Settings settings;
     View(List<Collector.Item> items, List<String> problems, List<Collector.Item> fresh, List<Updates.Update> updates,
-      List<Collector.Recent> recent, List<Installs.Copy> copies, boolean startsAtLogin) {
+      List<Collector.Recent> recent, List<Installs.Copy> copies, Settings settings) {
       this.items = items;
       this.problems = problems;
       this.fresh = fresh;
       this.updates = updates;
       this.recent = recent;
       this.copies = copies;
-      this.startsAtLogin = startsAtLogin;
+      this.settings = settings;
+    }
+
+    /** What the menu shows, ages rounded to the hour: the menu is rebuilt only when this changes (rebuilding closes
+     * an open menu). */
+    String signature(long now) {
+      final StringBuilder b = new StringBuilder();
+      for (Collector.Item i : items) b.append(i).append('|').append(i.entry.label()).append('|').append(age(now - i.entry.since)).append(';');
+      b.append(problems).append(updates).append(recent).append(copies).append(settings.folders.keySet())
+        .append(settings.notify).append(settings.checkUpdates);
+      return b.toString();
     }
   }
 
@@ -166,10 +181,17 @@ public final class Helper {
     return ups == 0 ? g : g + "  \u00b7  " + ups + (ups == 1 ? " update" : " updates");
   }
 
+  private static String shown = "";
+
   private static void show(View v) {
+    settings = v.settings;
     final int n = v.items.size();
+    final String sig = v.signature(System.currentTimeMillis());
     tray.setImage(icon(n, !v.updates.isEmpty()));
     tray.setToolTip("Vassal: " + summary(n, v.updates.size()));
+    notifyFresh(v);
+    if (sig.equals(shown)) return;
+    shown = sig;
     final PopupMenu menu = new PopupMenu();
     final MenuItem head = new MenuItem(summary(n, v.updates.size()));
     head.setEnabled(false);
@@ -242,6 +264,10 @@ public final class Helper {
     menu.add(quit);
     tray.setPopupMenu(menu);
     badge(n);
+  }
+
+  /** "Your move", once per game that newly waits, when notices are on. */
+  private static void notifyFresh(View v) {
     if (!v.fresh.isEmpty() && settings.notify) {
       final String what = v.fresh.size() == 1 ? v.fresh.get(0).entry.label() : v.fresh.size() + " games";
       tray.displayMessage("Your move", what + (v.fresh.size() == 1 ? " waits on you." : " wait on you."), TrayIcon.MessageType.INFO);
@@ -270,9 +296,13 @@ public final class Helper {
     final java.awt.CheckboxMenuItem online = new java.awt.CheckboxMenuItem("Check online for updates", settings.checkUpdates);
     online.addItemListener(e -> change(() -> settings.checkUpdates = online.getState()));
     sm.add(online);
-    final java.awt.CheckboxMenuItem login = new java.awt.CheckboxMenuItem("Start at login", v.startsAtLogin);
-    login.setEnabled(jar != null);
-    login.addItemListener(e -> log(Install.setStartAtLogin(login.getState(), jar)));
+    final Path cur = Install.currentJar() != null ? Install.currentJar() : jar;
+    final java.awt.CheckboxMenuItem login = new java.awt.CheckboxMenuItem("Start at login", Install.startsAtLogin());
+    login.setEnabled(cur != null);
+    login.addItemListener(e -> {
+      log(Install.setStartAtLogin(login.getState(), cur));
+      shown = "";
+    });
     sm.add(login);
     return sm;
   }
@@ -282,6 +312,7 @@ public final class Helper {
     try {
       r.run();
       settings.save();
+      shown = "";
     } catch (IOException | RuntimeException x) {
       log("cannot save the settings: " + x);
     }
@@ -304,7 +335,13 @@ public final class Helper {
     }
     if (chosen != null) {
       final String c = chosen;
-      change(() -> settings.folders.put(c, System.currentTimeMillis()));
+      change(() -> {
+        try {
+          settings.addFolder(c, System.currentTimeMillis());
+        } catch (IOException x) {
+          log("cannot list " + c + ": " + x);
+        }
+      });
       log("watching " + c);
     }
   }
@@ -312,7 +349,9 @@ public final class Helper {
   /** Opens a waiting game's file; a move file counts as dealt with until it changes again. */
   private static void openGame(String what, long modified) {
     open(what);
-    if (modified > 0 && Files.isRegularFile(Path.of(what))) change(() -> settings.opened.put(what, modified));
+    if (modified > 0 && safeToOpen(what) && !what.regionMatches(true, 0, "https://", 0, 8)) {
+      change(() -> settings.opened.put(what, modified));
+    }
   }
 
   private static void startVassal(Installs.Copy c) {
@@ -345,10 +384,43 @@ public final class Helper {
     return d.toDays() + (d.toDays() == 1 ? " day" : " days");
   }
 
-  /** Opens a file with its program (Vassal for a save, log or module) or a URL in the browser. */
-  static void open(String what) {
+  /** The game files a click may open: Vassal saves and logs only (a module or any other file is never opened). */
+  static final java.util.regex.Pattern GAME_FILE = java.util.regex.Pattern.compile("(?i).+\\.(vsav|vlog)$");
+
+  /**
+   * Whether a click may open this (Fable review, 9 Dec 2026: a source file or game server names what opens, so it
+   * must never be a program, a network share or an odd link): an https address, or a Vassal save or log that is a
+   * regular local file (not a link, not on a network share).
+   */
+  static boolean safeToOpen(String what) {
+    if (what == null || what.isEmpty() || what.length() > 2048) return false;
+    if (what.regionMatches(true, 0, "https://", 0, 8)) {
+      try {
+        final URI u = new URI(what);
+        return "https".equalsIgnoreCase(u.getScheme()) && u.getHost() != null && u.getRawUserInfo() == null;
+      } catch (Exception x) {
+        return false;
+      }
+    }
+    if (what.startsWith("\\\\") || what.startsWith("//") || what.matches("^[a-zA-Z][a-zA-Z0-9+.-]*:(?![\\\\/]).*")
+      || what.matches("^[a-zA-Z][a-zA-Z0-9+.-]+://.*")) return false;   // UNC shares and any other scheme
     try {
-      if (what.matches("^[a-zA-Z][a-zA-Z0-9+.-]*://.*")) Desktop.getDesktop().browse(new URI(what));
+      final Path p = Path.of(what);
+      return p.isAbsolute() && GAME_FILE.matcher(p.getFileName().toString()).matches()
+        && Files.isRegularFile(p, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+    } catch (RuntimeException x) {
+      return false;
+    }
+  }
+
+  /** Opens a Vassal save or log with its program (Vassal) or an https page in the browser; nothing else. */
+  static void open(String what) {
+    if (!safeToOpen(what)) {
+      log("refused to open " + what);
+      return;
+    }
+    try {
+      if (what.regionMatches(true, 0, "https://", 0, 8)) Desktop.getDesktop().browse(new URI(what));
       else Desktop.getDesktop().open(new File(what));
       log("opened " + what);
     } catch (Exception x) {
@@ -425,19 +497,12 @@ public final class Helper {
     return im;
   }
 
-  /** Starts the newer jar a module installed, then leaves; the new one waits for this one's lock. */
-  private static void restart(FileLock lock) throws IOException {
-    log("a newer helper was installed; restarting");
-    final Optional<String> cmd = ProcessHandle.current().info().command();
-    final Optional<String[]> a = ProcessHandle.current().info().arguments();
-    if (cmd.isPresent() && a.isPresent()) {
-      final List<String> c = new ArrayList<>();
-      c.add(cmd.get());
-      for (String s : a.get()) c.add(s);
-      lock.release();
-      new ProcessBuilder(c).redirectErrorStream(true)
-        .redirectOutput(ProcessBuilder.Redirect.appendTo(folder.resolve("helper-console.log").toFile())).start();
-    }
+  /** Starts the newer jar a module installed, with the same Java, then leaves; the new one waits for the lock. */
+  private static void restart(FileLock lock, Path newJar) throws IOException {
+    log("a newer helper was installed (" + newJar.getFileName() + "); restarting");
+    lock.release();
+    new ProcessBuilder(Install.command(Install.javaCommand(), newJar)).redirectErrorStream(true)
+      .redirectOutput(ProcessBuilder.Redirect.appendTo(folder.resolve("helper-console.log").toFile())).start();
     System.exit(0);
   }
 

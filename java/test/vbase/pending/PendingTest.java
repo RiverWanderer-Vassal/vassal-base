@@ -148,7 +148,7 @@ public final class PendingTest {
     final Updates upd = new Updates(pf, ghFetch);
     List<Updates.Update> ups = upd.find(t0, true, "3.8.4", st);
     expect("updates: Vassal and the module", ups, "[vassal 3.8.5, hereistand 0.3.44]");
-    expect("their pages", ups.get(0).page + " " + ups.get(1).page, "https://v/385 https://x/344");
+    expect("their pages", ups.get(0).page, "https://github.com/vassalengine/vassal/releases/tag/3.8.5");
     expect("asked GitHub once per repository", gh[0], 2);
     upd.find(t0 + 3600_000L, true, "3.8.4", st);
     expect("not asked again within a day", gh[0], 2);
@@ -178,7 +178,13 @@ public final class PendingTest {
     Files.write(mine.resolve("readme.txt"), new byte[1]);
     Files.setLastModifiedTime(before, FileTime.fromMillis(t0 - 5000));
     Files.setLastModifiedTime(after, FileTime.fromMillis(t0 + 5000));
-    st.folders.put(mine.toString(), t0);
+    st.addFolder(mine.toString(), t0);
+    expect("own watched folder: nothing new yet", new Collector(pf).collect(t0, false, st), "[]");
+    final Path arrived = Files.write(mine.resolve("arrived.vsav"), new byte[1]);
+    Files.setLastModifiedTime(arrived, FileTime.fromMillis(t0 - 60_000));   // synced late, with the sender's old time
+    expect("a file arriving later counts, whatever its date", new Collector(pf).collect(t0, false, st), "[folder/arrived.vsav]");
+    Files.delete(arrived);
+    st.opened.remove(after.toString());
     expect("own watched folder: the new move file", new Collector(pf).collect(t0, false, st), "[folder/new.vlog]");
     st.opened.put(after.toString(), t0 + 5000);
     expect("opened from the menu: dealt with", new Collector(pf).collect(t0, false, st), "[]");
@@ -190,6 +196,55 @@ public final class PendingTest {
     st.folders.clear();
     st.opened.clear();
     st.save();
+
+    // review fixes (Fable, 9 Dec 2026)
+    final StringBuilder deep = new StringBuilder();
+    for (int k = 0; k < 100000; k++) deep.append('[');
+    threw = false;
+    try { Json.parse(deep.toString()); } catch (IllegalArgumentException x) { threw = x.getMessage().contains("deep"); }
+    expect("deep JSON refused, no stack overflow", threw, true);
+    Files.write(Pending.file("deep"), deep.toString().getBytes());
+    final Collector dc = new Collector(pf);
+    dc.collect(t0, false);
+    expect("a deep file is one source's problem", dc.problems.containsKey("deep"), true);
+    Pending.remove("deep");
+    final Path save = Files.write(tmp.resolve("ok.vsav"), new byte[1]);
+    final Path exe = Files.write(tmp.resolve("evil.command"), new byte[1]);
+    final Path vmod = Files.write(tmp.resolve("x.vmod"), new byte[1]);
+    expect("opens: a save", Helper.safeToOpen(save.toString()), true);
+    expect("opens: an https page", Helper.safeToOpen("https://github.com/vassalengine/vassal/releases/tag/3.8.5"), true);
+    for (String bad : Arrays.asList(exe.toString(), vmod.toString(), "file:///etc/passwd", "smb://host/x.vsav",
+      "\\\\host\\share\\x.vsav", "//host/share/x.vsav", "javascript:alert(1)", "http://example.com/x",
+      "https://user@evil.com/", "ms-msdt:foo", "relative.vsav", tmp.resolve("missing.vsav").toString())) {
+      expect("never opens " + bad, Helper.safeToOpen(bad), false);
+    }
+    if (!Install.os().equals("win")) {
+      final Path link = tmp.resolve("link.vsav");
+      Files.createSymbolicLink(link, exe);
+      expect("never opens a link", Helper.safeToOpen(link.toString()), false);
+    }
+    for (String bad : Arrays.asList("http://localhost.evil.com/", "http://127.0.0.1.evil.com/", "http://localhost@evil.com/",
+      "http://example.com/", "ftp://x/", "https://u:p@x.com/")) {
+      expect("never asks " + bad, Collector.askable(bad), false);
+    }
+    expect("asks https and this computer", Collector.askable("https://ccn.example/w") && Collector.askable("http://localhost:8080/w"), true);
+    expect("Windows .reg value escaped", Install.regFile("\"C:\\J\\javaw.exe\" \"-jar\"").contains(
+      "\"Vassal pending moves\"=\"\\\"C:\\\\J\\\\javaw.exe\\\" \\\"-jar\\\"\""), true);
+    expect("Linux Exec argument escaped", Install.execArg("/a b/$x`\"%"), "\"/a b/\\\\$x\\\\`\\\\\"%%\"");
+    expect("recent games: saves and logs only", Pending.recent("r2", "X", "x", vmod), false);
+    Pending.remove("r2");
+    expect("update page built from repository and tag", ups.get(1).page,
+      "https://github.com/RiverWanderer-Vassal/vassal-module-issues/releases/tag/hereistand-v0.3.44");
+    // two writers at once lose nothing
+    final Thread[] ws = new Thread[8];
+    for (int k = 0; k < ws.length; k++) {
+      final int kk = k;
+      ws[k] = new Thread(() -> Pending.recent("race", "R", "g" + kk, tmp.resolve("g" + kk + ".vsav")));
+      ws[k].start();
+    }
+    for (Thread w : ws) w.join();
+    expect("concurrent writers: all kept", Json.list(Pending.read("race"), "recent").size(), 8);
+    Pending.remove("race");
 
     // installed copies of Vassal, newest first
     final Path apps = tmp.resolve("Applications");
@@ -244,7 +299,6 @@ public final class PendingTest {
     final Path jar = tmp.resolve("h").resolve(Install.JAR);
     Install.writeJar(jar);
     expect("jar version", Install.installedVersion(jar), Helper.VERSION);
-    expect("the same build does not differ", Install.differs(jar), false);
     try (JarFile j = new JarFile(jar.toFile())) {
       expect("jar main class", j.getManifest().getMainAttributes().getValue("Main-Class"), "vbase.pending.Helper");
     }
@@ -256,8 +310,15 @@ public final class PendingTest {
     final List<String> cmd = Install.command("/j/bin/java", jar);
     expect("helper command runs the jar", cmd.subList(cmd.size() - 2, cmd.size()), Arrays.asList("-jar", jar.toString()));
     expect("under test: installs, never starts", Install.ensure(true).contains("started"), false);
-    expect("installed in the test folder, not the player's", Files.isRegularFile(tmp.resolve("appdata").resolve("Vassal Modules")
-      .resolve("pending-helper").resolve(Install.JAR)), true);
+    final Path cj = Install.currentJar();
+    expect("installed in the test folder, not the player's", cj != null && cj.startsWith(tmp.resolve("appdata")), true);
+    expect("a jar per version", cj.getFileName(), "vassal-pending-helper-" + Helper.VERSION + ".jar");
+    expect("the same version is left alone (no ping-pong between modules)", Install.ensure(false).contains("already installed"), true);
+    Install.ensure(false, true);
+    expect("by hand: the same version replaced, under a new name", !Install.currentJar().equals(cj), true);
+    try (Stream<Path> jl = Files.list(Install.dir())) {
+      expect("old jars removed", jl.filter(p -> p.toString().endsWith(".jar")).count(), 1L);
+    }
 
     // the helper's Java: java.home's, never the process's command (a module-named Dock link on a Mac)
     final Path jh = Path.of(System.getProperty("java.home"), "bin");

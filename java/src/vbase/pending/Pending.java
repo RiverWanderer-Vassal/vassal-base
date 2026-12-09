@@ -83,13 +83,13 @@ public final class Pending {
    * @param label the module's name for people, e.g. "Waterloo 200"
    */
   public static boolean report(String source, String label, List<Entry> waiting) {
-    final Map<String, Object> m = read(source);
+    return edit(source, m -> {
     m.put("label", label);
     final List<Object> l = new ArrayList<>();
     if (waiting != null) for (Entry e : waiting) if (e != null) l.add(e.toMap());
     m.put("waiting", l);
     m.put("reported", clock.getAsLong());
-    return write(source, m);
+    });
   }
 
   /**
@@ -100,7 +100,7 @@ public final class Pending {
    * @param headers extra request headers (e.g. a player token), or null
    */
   public static boolean server(String source, String label, String url, int everySeconds, Map<String, String> headers) {
-    final Map<String, Object> m = read(source);
+    return edit(source, m -> {
     m.put("label", label);
     if (url == null) m.remove("server");
     else {
@@ -110,7 +110,7 @@ public final class Pending {
       if (headers != null && !headers.isEmpty()) s.put("headers", new LinkedHashMap<>(headers));
       m.put("server", s);
     }
-    return write(source, m);
+    });
   }
 
   /**
@@ -122,7 +122,7 @@ public final class Pending {
    * @param game the game's name for the helper's list
    */
   public static boolean watch(String source, String label, String game, Path dir, String pattern, long seen) {
-    final Map<String, Object> m = read(source);
+    return edit(source, m -> {
     m.put("label", label);
     final List<Object> ws = new ArrayList<>();
     final String d = dir.toAbsolutePath().normalize().toString();
@@ -138,7 +138,7 @@ public final class Pending {
       ws.add(w);
     }
     if (ws.isEmpty()) m.remove("watch"); else m.put("watch", ws);
-    return write(source, m);
+    });
   }
 
   /**
@@ -147,7 +147,7 @@ public final class Pending {
    * {@code <tag>-vX.Y.Z}. Pre-releases there are never shown. A null repository removes it.
    */
   public static boolean module(String source, String label, String version, String releasesRepo, String tag) {
-    final Map<String, Object> m = read(source);
+    return edit(source, m -> {
     m.put("label", label);
     if (releasesRepo == null || version == null || tag == null) m.remove("module");
     else {
@@ -157,7 +157,7 @@ public final class Pending {
       mod.put("tag", tag);
       m.put("module", mod);
     }
-    return write(source, m);
+    });
   }
 
   /** How many recent games a source keeps. */
@@ -170,7 +170,8 @@ public final class Pending {
    * @param title what the menu says, e.g. "Here I Stand: turn 4"
    */
   public static boolean recent(String source, String label, String title, Path file) {
-    final Map<String, Object> m = read(source);
+    if (!Helper.GAME_FILE.matcher(String.valueOf(file.getFileName())).matches()) return false;   // saves and logs only
+    return edit(source, m -> {
     m.put("label", label);
     final String p = file.toAbsolutePath().normalize().toString();
     final List<Object> l = new ArrayList<>();
@@ -183,7 +184,7 @@ public final class Pending {
       if (o instanceof Map && !p.equals(Json.str((Map<?, ?>) o, "open")) && l.size() < RECENT) l.add(o);
     }
     m.put("recent", l);
-    return write(source, m);
+    });
   }
 
   /** Forgets the source altogether (e.g. the player turned the badge off for this module). */
@@ -191,6 +192,26 @@ public final class Pending {
     try {
       Files.deleteIfExists(file(source));
       return true;
+    } catch (IOException | RuntimeException x) {
+      return false;
+    }
+  }
+
+  /**
+   * Changes a source's file under a lock, so two writers (two Vassal windows, or a report and a recent game at once)
+   * never lose each other's changes.
+   */
+  static synchronized boolean edit(String source, java.util.function.Consumer<Map<String, Object>> change) {
+    final Path lockPath = folder().resolve("sources").resolve(safe(source) + ".lock");
+    try {
+      Files.createDirectories(lockPath.getParent());
+      try (java.nio.channels.FileChannel ch = java.nio.channels.FileChannel.open(lockPath,
+        java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE);
+        java.nio.channels.FileLock l = ch.lock()) {
+        final Map<String, Object> m = read(source);
+        change.accept(m);
+        return write(source, m);
+      }
     } catch (IOException | RuntimeException x) {
       return false;
     }
@@ -225,6 +246,23 @@ public final class Pending {
     }
   }
 
+  private static boolean posix(Path p) {
+    try {
+      return Files.getFileStore(p).supportsFileAttributeView("posix");
+    } catch (IOException | RuntimeException x) {
+      return false;
+    }
+  }
+
+  /** The pending folders are the player's alone (rwx------) where POSIX. */
+  static void ownerOnlyDir(Path d) {
+    try {
+      if (posix(d)) Files.setPosixFilePermissions(d, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
+    } catch (IOException | RuntimeException x) {
+      // left as it was
+    }
+  }
+
   /** Owner read and write only, where the file system has POSIX permissions (not on Windows, where a user's
    * AppData is already the user's own). */
   static void ownerOnly(Path f) {
@@ -240,9 +278,12 @@ public final class Pending {
   /** Writes through a temporary file and a rename, so the helper never reads half a file. */
   static void writeAtomically(Path f, String text) throws IOException {
     Files.createDirectories(f.getParent());
-    final Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
+    ownerOnlyDir(f.getParent());
+    final Path tmp = posix(f.getParent())
+      ? Files.createTempFile(f.getParent(), f.getFileName().toString(), ".tmp",
+        java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")))
+      : Files.createTempFile(f.getParent(), f.getFileName().toString(), ".tmp");   // never a world-readable moment
     Files.write(tmp, text.getBytes(StandardCharsets.UTF_8));
-    ownerOnly(tmp);
     try {
       Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     } catch (AtomicMoveNotSupportedException x) {

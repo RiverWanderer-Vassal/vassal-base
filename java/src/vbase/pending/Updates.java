@@ -102,16 +102,27 @@ final class Updates {
   private Map<?, ?> latest(Map<String, Object> cache, String key, String repo, String tag, long now, boolean ask) {
     final Object c = cache.get(key);
     final Map<?, ?> old = c instanceof Map ? (Map<?, ?>) c : null;
-    if (!ask || (old != null && now - Json.num(old, "tried", 0) < EVERY)) return old;
+    final long tried = old == null ? 0 : Json.num(old, "tried", 0);
+    if (!ask || (old != null && now - tried < EVERY && tried <= now)) return old;
     final Map<String, Object> m = new LinkedHashMap<>();
     m.put("tried", now);
     try {
-      final Object o = Json.parse(fetch.get("https://api.github.com/repos/" + repo + "/releases?per_page=100",
-        Map.of("Accept", "application/vnd.github+json")));
-      final Map<?, ?> best = pick(o, tag);
+      if (!repo.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) throw new IOException("not a GitHub repository: " + repo);
+      // every page (a shared releases repository holds many modules), at most 5 x 100 releases
+      final List<Object> all = new ArrayList<>();
+      for (int page = 1; page <= 5; page++) {
+        final Object o = Json.parse(fetch.get("https://api.github.com/repos/" + repo + "/releases?per_page=100&page=" + page,
+          Map.of("Accept", "application/vnd.github+json")));
+        if (!(o instanceof List)) break;
+        all.addAll((List<?>) o);
+        if (((List<?>) o).size() < 100) break;
+      }
+      final Map<?, ?> best = pick(all, tag);
       if (best != null) {
         m.put("version", versionOf(Json.str(best, "tag_name"), tag));
-        m.put("page", Json.str(best, "html_url"));
+        // the page is built here from the repository and the tag, never taken from the answer
+        m.put("page", "https://github.com/" + repo + "/releases/tag/"
+          + java.net.URLEncoder.encode(Json.str(best, "tag_name"), java.nio.charset.StandardCharsets.UTF_8));
       }
     } catch (IOException | RuntimeException x) {
       if (old != null) {
@@ -119,6 +130,7 @@ final class Updates {
         if (old.get("page") != null) m.put("page", old.get("page"));
       }
       m.put("error", String.valueOf(x.getMessage()));
+      m.put("tried", now - EVERY + 3600_000L);   // a failed check is tried again in an hour, not a day
     }
     cache.put(key, m);
     return m;
