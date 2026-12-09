@@ -55,7 +55,7 @@ public final class Helper {
   private Helper() { }
 
   /** This helper's version: vassal-base's, raised with each release that changes the helper. */
-  public static final String VERSION = "0.10.1";
+  public static final String VERSION = "0.11.1";
   static final int TICK_SECONDS = 20;
 
   private static Path folder;
@@ -508,7 +508,7 @@ public final class Helper {
     g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
     g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
     final BufferedImage logo = Icon.vassalPlus(scale);
-    final int ls = 18 * scale, off = 2 * scale;
+    final int ls = 22 * scale, off = 0;   // the menu bar's full height (Mark, 9 Dec 2026: "slightly larger")
     if (logo != null) {
       if (t == null) g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.55f));
       g.drawImage(logo, off, off, ls, ls, null);
@@ -516,7 +516,7 @@ public final class Helper {
     } else {
       g.setColor(new Color(128, 128, 128));
       g.setStroke(new java.awt.BasicStroke(2f * scale));
-      g.drawOval(off, off, ls, ls);
+      g.drawOval(off + scale, off + scale, ls - 2 * scale, ls - 2 * scale);
     }
     if (t != null) {
       g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 9 * scale));

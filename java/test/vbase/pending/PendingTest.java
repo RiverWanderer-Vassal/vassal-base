@@ -309,7 +309,7 @@ public final class PendingTest {
       "[now, 5 min, 3 h, 1 day, 3 days]");
     expect("menu bar picture at 2x", Helper.draw(7, 2).getWidth(), 44);
     expect("Vassal Plus icon readable", Icon.vassalPlus(1) != null && Icon.vassalPlus(2) != null, true);
-    expect("icon sizes", Icon.vassalPlus(1).getWidth() + "/" + Icon.vassalPlus(2).getWidth(), "18/36");
+    expect("icon sizes", Icon.vassalPlus(1).getWidth() + "/" + Icon.vassalPlus(2).getWidth(), "22/44");
     final java.awt.image.BufferedImage waiting = Helper.draw(2, 2), none = Helper.draw(0, 2);
     expect("games waiting: red pill top right", Integer.toHexString(waiting.getRGB(25, 11)).startsWith("ffd6"), true);
     int white = 0;
