@@ -1,21 +1,18 @@
-# Vassal Plus mark (drafts)
+# Vassal Plus icon
 
-A mark for modules built on vassal-base: the About badge beside "Vassal Engine", Dock icon tiles,
-the shared Discord application's picture and the pending-moves helper in the menu bar.
+The Vassal logo with a bold 3D plus in Discord blurple (#5865F2) across its bottom right quadrant, kept as far
+from the V as the quadrant allows. For modules built on vassal-base: About badge, Dock tile, the shared Discord
+application's picture and the pending-moves helper.
 
-It must never be mistaken for the official Vassal logo (a gold serif V on olive hexes), so none of the
-drafts uses a serif V, gold-on-olive or a cluster of hexes.
-
-| Draft | What |
+| File | What |
 |---|---|
-| A `vassal-plus-hex` | one navy hex with an amber plus |
-| B `vassal-plus-vtile` | a rounded navy tile with a white sans-serif V and an amber plus |
-| C `vassal-plus-counters` | two stacked counters, red behind navy, with an amber plus |
+| `vassal-plus.svg` | source, 1024 x 1024; the logo is embedded as a picture, the plus is drawn shapes |
+| `png/vassal-plus-<size>.png` | rendered from the SVG at 1024, 512, 256, 128, 64, 32 and 16 pixels |
+| `preview.png` | the icon at 512 and the small sizes on light and dark backgrounds |
+| `vassal-logo-512.png` | the base: the largest Vassal logo Vassal ships (512 px, from its macOS VASSAL.icns) |
 
-`drafts/svg/` holds the sources (1024 x 1024 view box, shapes only, no fonts). `drafts/png/` holds each draft
-rendered straight from the SVG at 1024, 512, 256, 128, 64, 32 and 16 pixels (not scaled down from the master).
-`drafts/preview.png` shows them all on light and dark backgrounds.
+The largest Vassal logo is 512 px, so in the 1024 master the logo part is scaled up from 512; the plus is sharp at
+every size. Re-render: `node art/vassal-plus/render.js <out folder> art/vassal-plus/vassal-plus.svg` (Playwright
+with Chromium).
 
-Re-render: `node art/vassal-plus/render.js <out folder> art/vassal-plus/drafts/svg/*.svg` (Playwright with Chromium).
-
-Original artwork made for this repository; LGPL 2.1 with the rest of the repo.
+The Vassal logo belongs to the Vassal project (LGPL 2.1, as this repo). The plus is original to this repo.
