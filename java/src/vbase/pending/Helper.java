@@ -55,7 +55,7 @@ public final class Helper {
   private Helper() { }
 
   /** This helper's version: vassal-base's, raised with each release that changes the helper. */
-  public static final String VERSION = "0.9.0";
+  public static final String VERSION = "0.9.1";
   static final int TICK_SECONDS = 20;
 
   private static Path folder;
@@ -102,8 +102,16 @@ public final class Helper {
     });
     final FileLock held = lock;
     final ScheduledExecutorService ex = Executors.newSingleThreadScheduledExecutor();
+    ticker = ex;
+    heldLock = held;
     ex.scheduleWithFixedDelay(() -> tick(held), 0, TICK_SECONDS, TimeUnit.SECONDS);
   }
+
+  /** The timer that runs the ticks, and the lock they hold: a settings change asks for a tick at once. */
+  private static ScheduledExecutorService ticker;
+  private static FileLock heldLock;
+  /** The last view shown, redrawn at once when a setting changes. */
+  private static View last;
 
   /** Reads the folder and shows the result; restarts or quits when asked. Never throws (it would stop the timer). */
   private static void tick(FileLock lock) {
@@ -191,6 +199,7 @@ public final class Helper {
   private static volatile int changes;
 
   private static void show(View v) {
+    last = v;
     settings = v.settings;
     final int n = v.items.size();
     final String sig = v.signature(System.currentTimeMillis());
@@ -322,6 +331,11 @@ public final class Helper {
       settings.save();
       changes++;
       shown = "";
+      // redraw the menu now with the new settings (a folder added or dropped shows at once), then look again at
+      // once rather than at the next tick, so the count follows too (Mark, 9 Dec 2026)
+      if (last != null) show(new View(last.items, last.problems, java.util.Collections.emptyList(), last.updates,
+        last.recent, last.copies, settings));
+      if (ticker != null) ticker.execute(() -> tick(heldLock));
     } catch (IOException | RuntimeException x) {
       log("cannot save the settings: " + x);
     }
