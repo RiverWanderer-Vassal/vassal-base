@@ -5,7 +5,8 @@ C&C UE modules use (fairplay-service `src/rooms.js`): no files to swap, the move
 Discord note when it is your move, and a move timer.
 
 ## What players see
-A **Turn-based** button on the toolbar, with:
+A **Turn-based** button on the toolbar, and in Vassal's **Tools** menu (below its dividing line, worded and placed as in
+the C&C UE modules) **Turn-based games…** (the same choices) and **Sign in with Discord…**. The button has:
 - **Start this game as turn-based…** (a game is open): choose your side and a move timer (none, 1, 3 or 7 days). The
   game goes to the server as it stands, and its code (32 letters and digits) is copied for you to send to the others.
 - **Join a turn-based game…**: paste the code, choose a free side; the game opens as the starter left it, with every
@@ -13,8 +14,9 @@ A **Turn-based** button on the toolbar, with:
 - While in one: whose move it is (also on the button and in the Discord status), the code, Fetch the latest moves,
   Pass the move to… (for when the game can't tell whose move is next), Claim the game when the side to move ran out of
   time, and the game's Fair Play record.
-- **Discord notes when it is my move…**: signs the player in with Discord once (in the browser); from then on the
-  "Vassal" Discord app tells them when it is their move and they are not in the game.
+- **Sign in with Discord…** (also in Tools): the "Discord notes" window, as in the C&C UE modules: sign in with Discord
+  (in the browser), Unlink, Refresh; notes on or off for new games and for this game. Signed in, the player is pinged on
+  the Vassal Integration Services Discord server when it is their move.
 - Saving and opening a save or log of a turn-based game on the same computer picks the game up again from the server.
 - Bot games are never turn-based: they stay on one computer.
 
