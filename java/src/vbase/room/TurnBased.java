@@ -181,18 +181,27 @@ public final class TurnBased implements GameComponent, CommandEncoder {
 
   private static volatile String badgeSource, badgeLabel;
   private static Timer badgeTimer;
+  /** Whether the helper has this session's read-only key (asks the service itself while the module is closed). */
+  private static volatile boolean serverSet;
 
   /**
    * Feeds the pending-moves badge with this module's turn-based games waiting on this player, as source
    * {@code source} with this label: the module calls it while the player has the badge on (it is off by default), and
    * with a null source when they turn it off (then {@code Pending.remove(source)} clears the list). The list comes
    * from the service's game list when the player is signed in with Discord, otherwise from the open game alone. It
-   * is sent at once, after each move either way, and every five minutes while the module is open.
+   * is sent at once, after each move either way, and every five minutes while the module is open. Signed in, the
+   * helper also gets a read-only key (one per computer and module) to ask the service itself while the module is
+   * closed; turning the badge off drops this computer's keys.
    */
   public static synchronized void badge(String source, String label) {
     badgeSource = source; badgeLabel = label == null ? source : label;
     if (badgeTimer != null) { badgeTimer.stop(); badgeTimer = null; }
-    if (source == null) return;
+    serverSet = false;
+    if (source == null) {
+      final TurnBased t = running;
+      if (t != null) t.net.execute(() -> { try { RoomLink.Players.dropWaitKeys(DiceService.url, t.identity().notesSecret()); } catch (Exception ignored) { } });
+      return;
+    }
     badgeTimer = new Timer(5 * 60 * 1000, e -> badge());
     badgeTimer.start();
     badge();
@@ -209,7 +218,18 @@ public final class TurnBased implements GameComponent, CommandEncoder {
     final String module = host.serviceModule();
     final String page = DiceService.url.replaceAll("/+$", "") + "/turn-based?m=" + enc(module) + "&g=";
     try {
-      final RoomLink.Players.Games gs = RoomLink.Players.games(DiceService.url, identity().notesSecret());
+      final String secret = identity().notesSecret();
+      final RoomLink.Players.Games gs = RoomLink.Players.games(DiceService.url, secret);
+      if (!serverSet) {
+        // signed in with Discord: the helper asks the service itself, every five minutes, while the module is closed
+        try {
+          final String key = RoomLink.Players.waitKey(DiceService.url, secret, module);
+          vbase.pending.Pending.server(source, label, DiceService.url.replaceAll("/+$", "") + "/players/waiting", 300,
+            java.util.Map.of("Authorization", "Bearer " + key));
+          serverSet = true;
+        }
+        catch (Exception older) { serverSet = true; }   // a service without the key: the module's own reports only
+      }
       for (RoomLink.Players.Game g : gs.games) {
         if (!module.equals(g.module) || !g.myMove || g.ended != null || g.timedOut || g.game == null) continue;
         out.add(new vbase.pending.Entry(g.game, label, g.scenario == null ? "" : g.scenario, g.opponent() == null ? "" : g.opponent(),

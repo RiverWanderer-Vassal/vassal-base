@@ -2,6 +2,13 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.12.0: the badge asks the service while the module is closed
+- `TurnBased.badge`: signed in with Discord, the module gives the pending-moves helper a read-only key for this
+  module's waiting games (`RoomLink.Players.waitKey`), so the helper asks the service itself every five minutes while
+  every module is closed; `badge(null, null)` drops the keys. Needs fairplay-service with `/players/waiting`
+  (migration 0014); an older service is harmless (module reports only).
+- **Both cores:** sync; nothing else.
+
 ## v0.11.0: turn-based games feed the pending-moves badge
 - `TurnBased.badge(source, label)`: while the player has the badge on, turn-based play reports this module's games
   waiting on them to `vbase.pending` (from the service's game list when signed in with Discord, else the open game),
