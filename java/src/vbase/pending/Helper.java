@@ -154,10 +154,9 @@ public final class Helper {
       }
     }
     menu.addSeparator();
-    final MenuItem folderItem = new MenuItem("Open the pending-moves folder");
-    folderItem.addActionListener(e -> open(folder.toString()));
-    menu.add(folderItem);
-    final MenuItem quit = new MenuItem("Quit (starts again at login)");
+    // Quit only: starting at login is turned off where the system does it (Mac: System Settings, Login Items;
+    // Windows: Task Manager, Startup apps), or from a module's Preferences (Mark, 9 Dec 2026)
+    final MenuItem quit = new MenuItem("Quit");
     quit.addActionListener(e -> {
       log("quit from the menu");
       System.exit(0);
