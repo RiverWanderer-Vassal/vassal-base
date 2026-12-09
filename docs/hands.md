@@ -30,6 +30,19 @@ The module's rules code holds the hands; Vassal pieces only show what this compu
   failed check in the chat log (⚠).
 - **A rule that needs a card nobody played** (a random discard): pick the slot on public information, then
   `HandService.reveal`. **A reshuffle** returns played or revealed cards with `HandService.giveBack`.
+- **A card passed to another seat** (a gift, a card taken at random from a hand): pick the slot on public information,
+  then `HandService.pass(game, k, to, actionHash)`. Put the pass's slot and signature in the command; every computer
+  checks `hands.passOk(...)` and moves the slot to the new seat, which alone can open it.
+- **A private review of another seat's hand** (an event that lets one power look at another's cards):
+  `HandService.show(game, owner, viewer, actionHash, reason)` returns the owner's slots locked to the viewer;
+  `hands.openShown(owner, slots)` opens them on the viewer's computer. The review is on the game's public record.
+- **A public draw** (a rule reads a drawn card's value): `HandService.draw(game, d, actionHash, count)`, numbered with the
+  deals, comes back face up; put the deal's slots, signature and cards in the command, and every computer checks
+  `hands.drawOk(...)`. Give the cards back (`giveBack`) or leave them out, as the rule says.
+- **Cards that join or leave the deck mid-game** (new cards on later turns, cards removed by the rules): register the
+  whole deck with the late cards in `aside` (`HandService.register(game, deck, aside, seats)`), then
+  `HandService.deck(game, actionHash, add, out)`. Cards always in a hand and never dealt (Home cards) stay out of the
+  hidden deck. A played card that leaves the game is simply never given back.
 - **End:** `HandService.finish(game, seat, key)`; once over, `HandService.published(game)` fills in every slot.
 - Solo, hot-seat and bot-only games keep their cards locally: there is nobody to hide them from.
 

@@ -2,6 +2,13 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.8.0: hidden hands extras
+- `vbase.hands`: `HandService.pass` (a held card to another seat, only it can open it), `show` (a private review of
+  another seat's hand), `draw` (a public draw to the table, `Hands.TABLE`), `deck` and `register(..., aside, ...)`
+  (cards set aside join or leave the deck); `Hands.passSigned`; `HiddenHands.passOk`, `drawOk`, `openShown`.
+  Needs the Fair Play service with migration 0013 (fairplay-service PR "Hidden hands extras").
+- **vassal-module-core:** sync; core-rules "Hidden hands" mentions the extras. **cc-ue-core:** nothing required.
+
 ## v0.7.0: sealed, then revealed
 - `vbase.sealed.Sealed`: secret simultaneous choices between computers (docs/sealed.md); on by default in games
   between people and in turn-based rooms (`TurnBased` turns it on).
