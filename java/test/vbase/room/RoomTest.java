@@ -78,11 +78,31 @@ public final class RoomTest {
     final TurnBased tb = new TurnBased(new TurnBased.Host() {
       public String serviceModule() { return "ExampleGame"; }
       public String awaiting() { return "Red"; }
+      public String label() { return "Scenario 1"; }
     });
     expect("English", tb.t("tb.status.waiting", "Red"), "waiting for Red");
     expect("one day", tb.t("tb.timer.days", 1), "1 day");
     expect("three days", tb.t("tb.timer.days", 3), "3 days");
     expect("apostrophes", tb.t("tb.menu.record"), "The game's Fair Play record");
+
+    // the pending-moves badge: without the service's list, only the open game, and only on this player's move
+    final java.nio.file.Path pend = Files.createTempDirectory("vbase-pend");
+    System.setProperty("vbase.pending.folder", pend.toString());
+    System.setProperty("vbase.identityDir", Files.createTempDirectory("vbase-id3").toString());
+    final String oldUrl = vbase.fair.DiceService.url;
+    vbase.fair.DiceService.url = "http://127.0.0.1:9";
+    tb.badgeNow();
+    expect("badge off: no file", Files.exists(vbase.pending.Pending.file("examplegame")), false);
+    final java.lang.reflect.Field bs = TurnBased.class.getDeclaredField("badgeSource"), bl = TurnBased.class.getDeclaredField("badgeLabel");
+    bs.setAccessible(true); bl.setAccessible(true); bs.set(null, "examplegame"); bl.set(null, "Example Game");
+    tb.game = "abcd1234"; tb.seat = "Red"; tb.sideOf.put("Red", "Red");
+    tb.badgeNow();
+    final String f = new String(Files.readAllBytes(vbase.pending.Pending.file("examplegame")), StandardCharsets.UTF_8);
+    expect("my move listed", f.contains("\"abcd1234\"") && f.contains("turn-based?m=ExampleGame&g=abcd1234"), true);
+    tb.seat = "Blue"; tb.sideOf.put("Blue", "Blue");
+    tb.badgeNow();
+    expect("their move: none", new String(Files.readAllBytes(vbase.pending.Pending.file("examplegame")), StandardCharsets.UTF_8).contains("abcd1234"), false);
+    bs.set(null, null); vbase.fair.DiceService.url = oldUrl;
 
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
     System.exit(fails == 0 ? 0 : 1);

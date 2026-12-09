@@ -50,6 +50,13 @@ TurnBased.start(new TurnBased.Host() {
 Optional: `label()` (the scenario), `sides()`, `turn()`, `bot()`, `text(key, args)` for translations. The Discord
 status shows "Turn-based · your move" when `DiscordStatus.Host.turnBased()` returns `TurnBased.status()`.
 
+Pending-moves badge (`vbase.pending`, off by default): while the player has the badge on, the module calls
+`TurnBased.badge("examplegame", "Example Game")` (and `TurnBased.badge(null, null)` plus `Pending.remove("examplegame")`
+when they turn it off). Turn-based play then reports this module's games waiting on the player: all of them from the
+service's game list when they are signed in with Discord, otherwise just the game open here. It reports when a game
+opens, after each move either way and every five minutes; each game opens the service's turn-based page for it. The
+helper cannot ask the service itself while the module is closed yet (that needs a read-only player key on the service).
+
 ## Not yet
 Anticipated moves (answering ahead for the other side), the game list and invitations by player name (Discord
 accounts), and moving a seat to another computer: the service has them (C&C UE uses them); the module side comes next.
