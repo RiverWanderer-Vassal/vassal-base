@@ -2,12 +2,54 @@
 
 What each release asks of the cores that copy it. Newest first.
 
-## v0.5.0: pending moves
+## v0.9.0: pending moves
 - `vbase.pending`: pending moves. Modules report waiting games (`Pending.report`), a game server
   (`Pending.server`) or a watched folder of move files (`Pending.watch`); the helper (`Install.ensure`) shows the
   count in the menu bar or tray, outside Vassal. No Vassal classes. See docs/pending-moves.md.
 - **Both cores:** nothing required. To take it up: an opt-in badge preference (off by default), `Install.ensure(true)`
   at load when on, `Install.uninstall()` when turned off, and the family's sources (docs/pending-moves.md).
+
+## v0.8.1: Sealed.wanted()
+- `vbase.sealed.Sealed.wanted()`: whether a choice made now would be sealed, so a module can keep a side's moves on its
+  own computer until it seals (2nd Fleet). **vassal-module-core:** sync. **cc-ue-core:** nothing required.
+
+## v0.8.0: hidden hands extras
+- `vbase.hands`: `HandService.pass` (a held card to another seat, only it can open it), `show` (a private review of
+  another seat's hand), `draw` (a public draw to the table, `Hands.TABLE`), `deck` and `register(..., aside, ...)`
+  (cards set aside join or leave the deck); `Hands.passSigned`; `HiddenHands.passOk`, `drawOk`, `openShown`.
+  Needs the Fair Play service with migration 0013 (fairplay-service PR "Hidden hands extras").
+- **vassal-module-core:** sync; core-rules "Hidden hands" mentions the extras. **cc-ue-core:** nothing required.
+
+## v0.7.0: sealed, then revealed
+- `vbase.sealed.Sealed`: secret simultaneous choices between computers (docs/sealed.md); on by default in games
+  between people and in turn-based rooms (`TurnBased` turns it on).
+- **vassal-module-core:** sync; core-rules gets "Sealed choices". A module with simultaneous secret choices (2nd Fleet's
+  strategic air assignment) uses it.
+- **cc-ue-core:** nothing required.
+
+## v0.6.1: TurnBased.applying()
+- `vbase.room.TurnBased.applying()`: true while commands from the room are being executed, so a module's listener
+  (an Undo record) can tell the opponent's moves from its own player's without looking at the stack.
+- **vassal-module-core:** sync. **cc-ue-core:** nothing required.
+
+## v0.6.0: hidden hands
+- `vbase.hands` (`Hands`, `HandService`, `HiddenHands`): cards dealt by the Fair Play service, locked to the seat that
+  holds them (docs/hands.md). `Hands` and `HandService` are cc-ue-core's with the package changed.
+- `vbase.room.Identity.local()`: this player's identity on this computer (TurnBased uses it too).
+- **vassal-module-core:** sync; core-rules gets "Hidden hands" (games with private cards between computers).
+- **cc-ue-core:** nothing required.
+
+## v0.5.0: turn-based play on the server
+- `vbase.room` (`TurnBased`, `RoomLink`, `LogTap`, `Frames`, `Identity`): games played turn by turn through the
+  Fair Play service's rooms, carrying Vassal's own commands (docs/rooms.md). `RoomLink` is cc-ue-core's
+  `ccue.vassal.RoomLink` with the package changed.
+- `vbase.fair`: `FairPlay.useGame(id)` and `FairPlay.alsoSecure(...)` (a turn-based game shares its record and is always
+  secured); `DiceService.Refused` can be made outside the package.
+- `vbase.room.LogTap`: one hook on Vassal's logged commands for every user. A module that wraps BasicLogger's
+  `logOutput` itself (Waterloo 200's Undo record) should listen here instead; an earlier wrapper keeps working.
+- **vassal-module-core:** sync; core-rules gets "Turn-based play"; each module calls `TurnBased.start(host)` with whose
+  decision comes next, and returns `TurnBased.status()` from its Discord host's `turnBased()`.
+- **cc-ue-core:** nothing required.
 
 ## v0.4.0: Fair Play dice
 - `vbase.fair` (`FairPlay`, `DiceService`, `Fair`, `Draws`): secured rolls from the Fair Play service in games between
