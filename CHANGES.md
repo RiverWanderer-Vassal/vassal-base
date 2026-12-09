@@ -2,6 +2,16 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.3.0: Discord status
+- `vbase.discord`: the player's Discord status for any module (docs/discord.md; Mark, 9 Dec 2026: multiplayer
+  support, Discord integration included, in every module). The transport is cc-ue-core's `ccue.discord` with only the
+  package changed; `DiscordStatus` is the generic glue (a small `Host`: name, picture key, turn text, bot, set-up).
+- **vassal-module-core:** sync; core-rules gets "Discord status"; each module calls `DiscordStatus.start(host)` once and
+  `changed()` when its turn or phase moves on, and has its picture uploaded to the "Vassal" Discord application.
+  A module with its own copy (Waterloo 200's `waterloo200.discord`) drops it; the preference key and levels are the same,
+  so players' settings carry over.
+- **cc-ue-core:** nothing required; `ccue.discord` may later be replaced by `vbase.discord`.
+
 ## v0.2.0: undo and redo
 - `vbase.undo` (`Undo`, `UndoRedo`, `Texts`, `VassalSteps`) and `vbase.ui.ReadableButton`: the C&C UE Undo and Redo
   standard for every module (docs/undo.md; Mark, 9 Dec 2026). Ported from cc-ue-core `ccue.engine.Undo`,

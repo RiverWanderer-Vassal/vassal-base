@@ -11,11 +11,12 @@ Vassal's API.
 ## What it has
 | Package | What | Doc |
 |---|---|---|
+| `vbase.discord` | The player's Discord status: the game, where it stands and who is playing, with the module's picture, through the shared "Vassal" Discord application | [docs/discord.md](docs/discord.md) |
 | `vbase.undo`, `vbase.ui` | Undo and Redo for every module: the rules (never past dice, cards or anything hidden being shown; only your own steps; no limit solo), the two arrow buttons with their hovers and keys, readable greyed buttons, and a ready record for modules built on Vassal's commands | [docs/undo.md](docs/undo.md) |
 | `vbase.vassalfix` | Code standing in for Vassal until a Vassal release has it: one About where the system puts it, an About box per system with the Vassal Engine badge, the module's own Mac Dock icon, and the module's name (not "java") in the Mac Dock | [docs/vassal-fixes.md](docs/vassal-fixes.md) |
 
-Planned, one release at a time: game logs, issue and test reports through the report service, Discord status,
-module update check ([docs/roadmap.md](docs/roadmap.md)).
+Planned, one release at a time: Fair Play dice, turn-based play on the server, game logs, issue and test reports
+through the report service, module update check ([docs/roadmap.md](docs/roadmap.md)).
 
 ## Using it
 A module core copies the base at a release tag; it never builds against `main`:
