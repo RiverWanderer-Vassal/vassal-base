@@ -160,6 +160,7 @@ public final class PendingTest {
     final Path jar = tmp.resolve("h").resolve(Install.JAR);
     Install.writeJar(jar);
     expect("jar version", Install.installedVersion(jar), Helper.VERSION);
+    expect("the same build does not differ", Install.differs(jar), false);
     try (JarFile j = new JarFile(jar.toFile())) {
       expect("jar main class", j.getManifest().getMainAttributes().getValue("Main-Class"), "vbase.pending.Helper");
     }

@@ -74,7 +74,8 @@ public final class Install {
       final Path jar = dir().resolve(JAR);
       String what;
       final String have = installedVersion(jar);
-      if (have != null && compare(have, Helper.VERSION) >= 0) what = "helper " + have + " already installed";
+      if (have != null && compare(have, Helper.VERSION) > 0) what = "helper " + have + " (newer) already installed";
+      else if (have != null && compare(have, Helper.VERSION) == 0 && !differs(jar)) what = "helper " + have + " already installed";
       else {
         writeJar(jar);
         what = (have == null ? "helper " + Helper.VERSION + " installed" : "helper updated " + have + " -> " + Helper.VERSION);
@@ -142,6 +143,23 @@ public final class Install {
       return m == null ? null : m.getMainAttributes().getValue("Helper-Version");
     } catch (IOException x) {
       return null;
+    }
+  }
+
+  /** Whether the installed jar's classes differ from this module's (a rebuild of the same version, e.g. in testing). */
+  static boolean differs(Path jar) {
+    try (JarFile j = new JarFile(jar.toFile())) {
+      for (String c : CLASSES) {
+        final String res = "vbase/pending/" + c + ".class";
+        final JarEntry e = j.getJarEntry(res);
+        if (e == null) return true;
+        try (InputStream a = j.getInputStream(e); InputStream b = Install.class.getClassLoader().getResourceAsStream(res)) {
+          if (b == null || !java.util.Arrays.equals(a.readAllBytes(), b.readAllBytes())) return true;
+        }
+      }
+      return false;
+    } catch (IOException x) {
+      return true;
     }
   }
 
