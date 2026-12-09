@@ -1,0 +1,190 @@
+// BASE FILE: from RiverWanderer-Vassal/vassal-base at a release tag. Change it there, not in a copy.
+package vbase.pending;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Pending moves: what a module tells the pending-moves helper, a small program that runs on its own (outside Vassal,
+ * started at login) and shows how many games wait on the player, in the Mac menu bar or the Windows tray, after every
+ * module has closed. Mark, 9 Dec 2026: a "generic one-stop persistent display" of pending moves, "independent of
+ * vassal".
+ * <p>
+ * Each module ("source") owns one file, {@code <folder>/sources/<source>.json}, and writes it whole. The file holds:
+ * <ul>
+ * <li>{@code waiting}: the games the module knows wait on the player now, and when it said so ({@code reported})
+ * ({@link #report});</li>
+ * <li>{@code server}: a game server the helper asks itself, every few minutes, while no module is open
+ * ({@link #server}); it answers {@code {"waiting": [entries]}};</li>
+ * <li>{@code watch}: folders the helper watches for opponents' move files (play by email or a shared folder): a file
+ * that matches and is newer than {@code seen} is a game waiting ({@link #watch}).</li>
+ * </ul>
+ * The folder is {@code ~/Library/Application Support/Vassal Modules/pending} on a Mac, {@code %APPDATA%\Vassal
+ * Modules\pending} on Windows and {@code ~/.local/share/Vassal Modules/pending} elsewhere; the system property
+ * {@code vbase.pending.folder} moves it (tests). Writing works whether the helper runs or not. Never throws: a module
+ * must not fail because its report could not be written; the methods return false then.
+ */
+public final class Pending {
+  private Pending() { }
+
+  /** The clock (the tests set their own). */
+  static java.util.function.LongSupplier clock = System::currentTimeMillis;
+
+  /** The file format; a helper ignores a file with a newer one. */
+  public static final int FORMAT = 1;
+
+  /** The pending folder. */
+  public static Path folder() {
+    final String p = System.getProperty("vbase.pending.folder");
+    if (p != null && !p.isEmpty()) return Path.of(p);
+    return appData().resolve("Vassal Modules").resolve("pending");
+  }
+
+  /** The per-user application data folder of this system. */
+  static Path appData() {
+    final String os = System.getProperty("os.name", "").toLowerCase();
+    final Path home = Path.of(System.getProperty("user.home"));
+    if (os.contains("mac")) return home.resolve("Library").resolve("Application Support");
+    if (os.contains("win")) {
+      final String a = System.getenv("APPDATA");
+      return a != null ? Path.of(a) : home.resolve("AppData").resolve("Roaming");
+    }
+    final String x = System.getenv("XDG_DATA_HOME");
+    return x != null && !x.isEmpty() ? Path.of(x) : home.resolve(".local").resolve("share");
+  }
+
+  /** A source's file. The id keeps letters, digits, '-' and '_' only. */
+  public static Path file(String source) {
+    return folder().resolve("sources").resolve(safe(source) + ".json");
+  }
+
+  static String safe(String s) {
+    final String t = s == null ? "" : s.trim().replaceAll("[^A-Za-z0-9_-]+", "-").replaceAll("^-+|-+$", "");
+    return t.isEmpty() ? "module" : t;
+  }
+
+  /**
+   * Says which of this source's games wait on the player now, replacing what it said before (an empty list clears
+   * them). Keeps the source's server and watched folders.
+   *
+   * @param source the module's id, e.g. "waterloo200"
+   * @param label the module's name for people, e.g. "Waterloo 200"
+   */
+  public static boolean report(String source, String label, List<Entry> waiting) {
+    final Map<String, Object> m = read(source);
+    m.put("label", label);
+    final List<Object> l = new ArrayList<>();
+    if (waiting != null) for (Entry e : waiting) if (e != null) l.add(e.toMap());
+    m.put("waiting", l);
+    m.put("reported", clock.getAsLong());
+    return write(source, m);
+  }
+
+  /**
+   * Gives the helper a game server to ask while the module is closed: an https URL answering
+   * {@code {"waiting": [entries]}} for this player. Null url removes it.
+   *
+   * @param everySeconds how often to ask (at least 60)
+   * @param headers extra request headers (e.g. a player token), or null
+   */
+  public static boolean server(String source, String label, String url, int everySeconds, Map<String, String> headers) {
+    final Map<String, Object> m = read(source);
+    m.put("label", label);
+    if (url == null) m.remove("server");
+    else {
+      final Map<String, Object> s = new LinkedHashMap<>();
+      s.put("url", url);
+      s.put("every", (long) Math.max(60, everySeconds));
+      if (headers != null && !headers.isEmpty()) s.put("headers", new LinkedHashMap<>(headers));
+      m.put("server", s);
+    }
+    return write(source, m);
+  }
+
+  /**
+   * Has the helper watch a folder for opponents' move files: each file whose name matches the glob (e.g.
+   * {@code *.vlog}) and that changed after {@code seen} (epoch ms) is a game waiting. Call again with a new
+   * {@code seen} when the player has dealt with them (e.g. as the module closes). Replaces a watch of the same folder;
+   * a null pattern removes it.
+   *
+   * @param game the game's name for the helper's list
+   */
+  public static boolean watch(String source, String label, String game, Path dir, String pattern, long seen) {
+    final Map<String, Object> m = read(source);
+    m.put("label", label);
+    final List<Object> ws = new ArrayList<>();
+    final String d = dir.toAbsolutePath().normalize().toString();
+    for (Object o : Json.list(m, "watch")) {
+      if (o instanceof Map && !d.equals(Json.str((Map<?, ?>) o, "folder"))) ws.add(o);
+    }
+    if (pattern != null) {
+      final Map<String, Object> w = new LinkedHashMap<>();
+      w.put("folder", d);
+      w.put("pattern", pattern);
+      w.put("game", game);
+      w.put("seen", seen);
+      ws.add(w);
+    }
+    if (ws.isEmpty()) m.remove("watch"); else m.put("watch", ws);
+    return write(source, m);
+  }
+
+  /** Forgets the source altogether (e.g. the player turned the badge off for this module). */
+  public static boolean remove(String source) {
+    try {
+      Files.deleteIfExists(file(source));
+      return true;
+    } catch (IOException | RuntimeException x) {
+      return false;
+    }
+  }
+
+  /** The source's file as a map; empty when missing or unreadable. */
+  @SuppressWarnings("unchecked")
+  static Map<String, Object> read(String source) {
+    try {
+      final Path f = file(source);
+      if (Files.isRegularFile(f)) {
+        final Object o = Json.parse(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
+        if (o instanceof Map) return (Map<String, Object>) o;
+      }
+    } catch (IOException | RuntimeException x) {
+      // unreadable: start again
+    }
+    return new LinkedHashMap<>();
+  }
+
+  static boolean write(String source, Map<String, Object> m) {
+    try {
+      final Map<String, Object> out = new LinkedHashMap<>();
+      out.put("format", (long) FORMAT);
+      out.put("source", safe(source));
+      for (Map.Entry<String, Object> e : m.entrySet()) out.putIfAbsent(e.getKey(), e.getValue());
+      out.put("updated", clock.getAsLong());
+      writeAtomically(file(source), Json.write(out));
+      return true;
+    } catch (IOException | RuntimeException x) {
+      return false;
+    }
+  }
+
+  /** Writes through a temporary file and a rename, so the helper never reads half a file. */
+  static void writeAtomically(Path f, String text) throws IOException {
+    Files.createDirectories(f.getParent());
+    final Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
+    Files.write(tmp, text.getBytes(StandardCharsets.UTF_8));
+    try {
+      Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    } catch (AtomicMoveNotSupportedException x) {
+      Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+    }
+  }
+}

@@ -1,0 +1,214 @@
+// BASE FILE: from RiverWanderer-Vassal/vassal-base at a release tag. Change it there, not in a copy.
+package vbase.pending;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.PathMatcher;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The helper's view of the pending folder, with no screen: reads every source's file, asks the game servers that are
+ * due, scans the watched folders, and gives the games waiting, oldest first. The helper's window code
+ * ({@link Helper}) only shows what this returns, so all of it is tested headless.
+ * <p>
+ * For a source with a server, the newer of two says which games wait: the module's own report (written while it is
+ * open) or the server's last answer (kept in {@code <folder>/cache/<source>.json}).
+ */
+public final class Collector {
+  private final Path folder;
+  /** Overridable for the tests: fetches a URL with headers, returns the body. */
+  interface Fetch { String get(String url, Map<String, String> headers) throws IOException; }
+  private final Fetch fetch;
+
+  /** The last problem per source (unreadable file, server down), for the helper's menu; empty when all is well. */
+  public final Map<String, String> problems = new LinkedHashMap<>();
+
+  public Collector(Path folder) { this(folder, Collector::httpGet); }
+
+  Collector(Path folder, Fetch fetch) {
+    this.folder = folder;
+    this.fetch = fetch;
+  }
+
+  /** A waiting game with the source it came from. */
+  public static final class Item {
+    public final String source;
+    public final String sourceLabel;
+    public final Entry entry;
+    Item(String source, String sourceLabel, Entry entry) {
+      this.source = source;
+      this.sourceLabel = sourceLabel;
+      this.entry = entry;
+    }
+    @Override public String toString() { return source + "/" + entry.id; }
+  }
+
+  /**
+   * Everything waiting now.
+   *
+   * @param now epoch ms
+   * @param askServers whether to ask the servers that are due (false: use their last answers)
+   */
+  public List<Item> collect(long now, boolean askServers) {
+    problems.clear();
+    final List<Item> out = new ArrayList<>();
+    final Path dir = folder.resolve("sources");
+    if (!Files.isDirectory(dir)) return out;
+    try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.json")) {
+      for (Path f : ds) collectSource(f, now, askServers, out);
+    } catch (IOException x) {
+      problems.put("", "cannot read " + dir + ": " + x.getMessage());
+    }
+    out.sort(Comparator.comparingLong((Item i) -> i.entry.since == 0 ? Long.MAX_VALUE : i.entry.since)
+      .thenComparing(i -> i.entry.label()));
+    return out;
+  }
+
+  private void collectSource(Path f, long now, boolean askServers, List<Item> out) {
+    final String name = f.getFileName().toString().replaceFirst("\\.json$", "");
+    final Map<?, ?> m;
+    try {
+      final Object o = Json.parse(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
+      if (!(o instanceof Map)) throw new IllegalArgumentException("not an object");
+      m = (Map<?, ?>) o;
+    } catch (IOException | RuntimeException x) {
+      problems.put(name, "unreadable: " + x.getMessage());
+      return;
+    }
+    if (Json.num(m, "format", 1) > Pending.FORMAT) {
+      problems.put(name, "written by a newer module: update the helper");
+      return;
+    }
+    final String label = Json.str(m, "label") != null ? Json.str(m, "label") : name;
+    final long reported = Json.num(m, "reported", 0);
+    List<Object> waiting = Json.list(m, "waiting");
+
+    final Object srv = m.get("server");
+    if (srv instanceof Map) {
+      final Map<?, ?> s = (Map<?, ?>) srv;
+      final Map<?, ?> cache = askServers ? askIfDue(name, s, now) : readCache(name);
+      if (cache != null && Json.num(cache, "checked", 0) > reported) waiting = Json.list(cache, "waiting");
+      if (cache != null && Json.str(cache, "error") != null) problems.put(name, "server: " + Json.str(cache, "error"));
+    }
+    for (Object o : waiting) {
+      final Entry e = Entry.fromMap(o);
+      if (e != null) out.add(new Item(name, label, e));
+    }
+    for (Object o : Json.list(m, "watch")) if (o instanceof Map) scan(name, label, (Map<?, ?>) o, out);
+  }
+
+  /** New move files in one watched folder. */
+  private void scan(String source, String label, Map<?, ?> w, List<Item> out) {
+    final String d = Json.str(w, "folder");
+    final String pattern = Json.str(w, "pattern");
+    if (d == null || pattern == null) return;
+    final Path dir = Path.of(d);
+    if (!Files.isDirectory(dir)) {
+      problems.put(source, "watched folder not found: " + d);
+      return;
+    }
+    final long seen = Json.num(w, "seen", 0);
+    final String game = Json.str(w, "game") != null ? Json.str(w, "game") : label;
+    final PathMatcher pm = FileSystems.getDefault().getPathMatcher("glob:" + pattern);
+    try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir)) {
+      for (Path p : ds) {
+        if (!Files.isRegularFile(p) || !pm.matches(p.getFileName())) continue;
+        final long t = Files.getLastModifiedTime(p).toMillis();
+        if (t <= seen) continue;
+        final String fn = p.getFileName().toString();
+        out.add(new Item(source, label, new Entry(fn, game, fn.replaceFirst("\\.[^.]+$", ""), null, t, p.toString())));
+      }
+    } catch (IOException x) {
+      problems.put(source, "cannot read " + d + ": " + x.getMessage());
+    }
+  }
+
+  private Path cacheFile(String source) { return folder.resolve("cache").resolve(source + ".json"); }
+
+  private Map<?, ?> readCache(String source) {
+    try {
+      final Path c = cacheFile(source);
+      if (!Files.isRegularFile(c)) return null;
+      final Object o = Json.parse(new String(Files.readAllBytes(c), StandardCharsets.UTF_8));
+      return o instanceof Map ? (Map<?, ?>) o : null;
+    } catch (IOException | RuntimeException x) {
+      return null;
+    }
+  }
+
+  /** Asks the server when its interval has passed since the last try; keeps the answer (or the error) in the cache. */
+  private Map<?, ?> askIfDue(String source, Map<?, ?> s, long now) {
+    final Map<?, ?> old = readCache(source);
+    final long every = Math.max(60, Json.num(s, "every", 300)) * 1000L;
+    if (old != null && now - Json.num(old, "tried", 0) < every) return old;
+    final String url = Json.str(s, "url");
+    if (url == null) return old;
+    final Map<String, String> headers = new LinkedHashMap<>();
+    final Object h = s.get("headers");
+    if (h instanceof Map) for (Map.Entry<?, ?> e : ((Map<?, ?>) h).entrySet()) headers.put(String.valueOf(e.getKey()), String.valueOf(e.getValue()));
+    final Map<String, Object> c = new LinkedHashMap<>();
+    c.put("tried", now);
+    try {
+      final Object o = Json.parse(fetch.get(url, headers));
+      if (!(o instanceof Map)) throw new IOException("the answer is not an object");
+      final List<Object> l = new ArrayList<>();
+      for (Object e : Json.list((Map<?, ?>) o, "waiting")) {
+        final Entry en = Entry.fromMap(e);
+        if (en != null) l.add(en.toMap());
+      }
+      c.put("checked", now);
+      c.put("waiting", l);
+    } catch (IOException | RuntimeException x) {
+      // keep the last good answer, say why this one failed
+      if (old != null) {
+        c.put("checked", Json.num(old, "checked", 0));
+        c.put("waiting", Json.list(old, "waiting"));
+      }
+      c.put("error", x.getMessage() == null ? x.getClass().getSimpleName() : x.getMessage());
+    }
+    try {
+      Pending.writeAtomically(cacheFile(source), Json.write(c));
+    } catch (IOException x) {
+      problems.put(source, "cannot write the cache: " + x.getMessage());
+    }
+    return c;
+  }
+
+  static String httpGet(String url, Map<String, String> headers) throws IOException {
+    if (!url.startsWith("https://") && !url.startsWith("http://localhost") && !url.startsWith("http://127.0.0.1")) {
+      throw new IOException("only https servers are asked");
+    }
+    final HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+    c.setConnectTimeout(10000);
+    c.setReadTimeout(15000);
+    c.setRequestProperty("Accept", "application/json");
+    c.setRequestProperty("User-Agent", "vbase-pending-helper/" + Helper.VERSION);
+    for (Map.Entry<String, String> e : headers.entrySet()) c.setRequestProperty(e.getKey(), e.getValue());
+    final int code = c.getResponseCode();
+    if (code != 200) throw new IOException("HTTP " + code);
+    try (InputStream in = c.getInputStream()) {
+      final ByteArrayOutputStream b = new ByteArrayOutputStream();
+      final byte[] buf = new byte[8192];
+      int n;
+      while ((n = in.read(buf)) > 0) {
+        b.write(buf, 0, n);
+        if (b.size() > 1 << 20) throw new IOException("answer too long");
+      }
+      return new String(b.toByteArray(), StandardCharsets.UTF_8);
+    } finally {
+      c.disconnect();
+    }
+  }
+}

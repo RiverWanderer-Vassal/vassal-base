@@ -12,6 +12,7 @@ Vassal's API.
 | Package | What | Doc |
 |---|---|---|
 | `vbase.vassalfix` | Code standing in for Vassal until a Vassal release has it: one About where the system puts it, an About box per system with the Vassal Engine badge, the module's own Mac Dock icon, and the module's name (not "java") in the Mac Dock | [docs/vassal-fixes.md](docs/vassal-fixes.md) |
+| `vbase.pending` | Pending moves: modules report the games waiting on the player, and a small helper outside Vassal (shipped inside the modules) shows the count in the menu bar or tray after they close | [docs/pending-moves.md](docs/pending-moves.md) |
 
 Planned, one release at a time: game logs, issue and test reports through the report service, Discord status,
 module update check ([docs/roadmap.md](docs/roadmap.md)).

@@ -1,0 +1,171 @@
+// BASE FILE: from RiverWanderer-Vassal/vassal-base at a release tag. Change it there, not in a copy.
+package vbase.pending;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.jar.JarFile;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * The pending-moves reporting and helper, with no screen and no Vassal: files written by modules, servers asked,
+ * watched folders, the helper's jar.
+ * Usage: java -cp "out/classes:out/test" vbase.pending.PendingTest out/classes
+ * Prints ALL OK or the failures, and exits 1 on a failure.
+ */
+public final class PendingTest {
+  private static int fails = 0;
+
+  private static void expect(String what, Object got, Object want) {
+    final boolean ok = String.valueOf(want).equals(String.valueOf(got));
+    if (!ok) fails++;
+    System.out.println((ok ? "ok   " : "FAIL ") + what + ": " + got + (ok ? "" : "   (want " + want + ")"));
+  }
+
+  public static void main(String[] args) throws Exception {
+    final Path tmp = Files.createTempDirectory("pending-test");
+    final Path pf = tmp.resolve("pending");
+    System.setProperty("vbase.pending.folder", pf.toString());
+    System.setProperty("vbase.test", "true");
+
+    // JSON
+    final String js = Json.write(Map.of("a", List.of(1L, "x\"y\n", true), "b", Collections.emptyMap()));
+    expect("JSON round trip", Json.parse(js), Json.parse(js.replace("\n", " ")));
+    expect("JSON escapes", ((List<?>) ((Map<?, ?>) Json.parse(js)).get("a")).get(1), "x\"y\n");
+    expect("JSON unicode", Json.parse("\"\\u00e9t\\u00e9\""), "été");
+    boolean threw = false;
+    try { Json.parse("{\"a\": }"); } catch (IllegalArgumentException x) { threw = true; }
+    expect("bad JSON refused", threw, true);
+
+    // a module reports two games
+    final long t0 = 1_800_000_000_000L;
+    expect("source id made safe", Pending.safe(" Waterloo 200/x "), "Waterloo-200-x");
+    expect("report written", Pending.report("waterloo200", "Waterloo 200", Arrays.asList(
+      new Entry("g1", "Waterloo 200", "Full battle", "Anna", t0 + 5000, "/saves/g1.vsav"),
+      new Entry("g2", "Waterloo 200", null, null, t0, null))), true);
+    final Collector col = new Collector(pf, (u, h) -> { throw new IOException("no network in tests"); });
+    List<Collector.Item> got = col.collect(t0 + 10_000, true);
+    expect("both games, oldest first", got, "[waterloo200/g2, waterloo200/g1]");
+    expect("label", got.get(1).entry.label(), "Waterloo 200: Full battle (Anna)");
+    expect("no problems", col.problems, "{}");
+    Pending.report("waterloo200", "Waterloo 200", Collections.emptyList());
+    expect("report cleared", new Collector(pf).collect(t0, false), "[]");
+
+    // a server: asked when due, its answer used when newer than the module's report
+    final int[] asked = {0};
+    final String[] answer = {"{\"waiting\": [{\"id\": \"r7\", \"game\": \"CCN\", \"opponent\": \"Bo\", \"since\": 5}]}"};
+    final Collector.Fetch fetch = (u, h) -> {
+      asked[0]++;
+      expect("server header sent", h.get("X-Player"), "tok");
+      if (answer[0] == null) throw new IOException("down");
+      return answer[0];
+    };
+    Pending.clock = () -> 1000L;
+    Pending.report("ccn", "CCN", Collections.emptyList());
+    Pending.server("ccn", "CCN", "https://example.invalid/waiting", 30, Map.of("X-Player", "tok"));
+    final Collector sc = new Collector(pf, fetch);
+    final long later = 2000L;
+    got = sc.collect(later, true);
+    expect("server asked once", asked[0], 1);
+    expect("server's game listed", got, "[ccn/r7]");
+    sc.collect(later + 10_000, true);
+    expect("not asked again before 60 s (the least)", asked[0], 1);
+    answer[0] = null;
+    got = sc.collect(later + 61_000, true);
+    expect("asked again when due", asked[0], 2);
+    expect("server down: last answer kept", got, "[ccn/r7]");
+    expect("server down: said", sc.problems.get("ccn"), "server: down");
+    Pending.clock = () -> later + 61_500;
+    Pending.report("ccn", "CCN", Collections.emptyList());   // the module, open later, knows better
+    expect("a newer module report wins over the server's answer", new Collector(pf, fetch).collect(later + 62_000, false), "[]");
+
+    Pending.remove("ccn");
+    Pending.clock = System::currentTimeMillis;
+
+    // a watched folder: files newer than "seen" that match
+    final Path drop = tmp.resolve("drop");
+    Files.createDirectories(drop);
+    final Path oldF = Files.write(drop.resolve("turn1.vlog"), new byte[1]);
+    final Path newF = Files.write(drop.resolve("turn2.vlog"), new byte[1]);
+    Files.write(drop.resolve("notes.txt"), new byte[1]);
+    Files.setLastModifiedTime(oldF, FileTime.fromMillis(t0 - 1000));
+    Files.setLastModifiedTime(newF, FileTime.fromMillis(t0 + 1000));
+    Pending.watch("his", "Here I Stand", "Here I Stand", drop, "*.vlog", t0);
+    got = new Collector(pf).collect(t0, false);
+    expect("only the new move file", got, "[his/turn2.vlog]");
+    expect("its label", got.get(0).entry.label(), "Here I Stand: turn2");
+    expect("it opens the file", got.get(0).entry.open, newF.toAbsolutePath().toString());
+    Pending.watch("his", "Here I Stand", "Here I Stand", drop, "*.vlog", t0 + 2000);
+    expect("seen: none", new Collector(pf).collect(t0, false), "[]");
+    expect("watch kept once", Json.list(Pending.read("his"), "watch").size(), 1);
+    Pending.watch("his", "Here I Stand", "Here I Stand", drop, null, 0);
+    expect("watch removed", Pending.read("his").containsKey("watch"), false);
+    Pending.watch("his", "Here I Stand", "Here I Stand", tmp.resolve("gone"), "*.vlog", 0);
+    final Collector gc = new Collector(pf);
+    gc.collect(t0, false);
+    expect("missing watched folder said", String.valueOf(gc.problems.get("his")).startsWith("watched folder not found"), true);
+    Pending.remove("his");
+
+    // files the helper cannot use
+    Files.write(Pending.file("bad"), "{nope".getBytes());
+    Files.write(Pending.file("future"), "{\"format\": 99, \"waiting\": [{\"id\": \"x\"}]}".getBytes());
+    final Collector bc = new Collector(pf);
+    expect("bad and newer files skipped", bc.collect(t0, false), "[]");
+    expect("bad file said", String.valueOf(bc.problems.get("bad")).startsWith("unreadable"), true);
+    expect("newer file said", bc.problems.get("future"), "written by a newer module: update the helper");
+
+    // the helper's bits
+    expect("versions by number", Install.compare("0.10.0", "0.9.9") > 0, true);
+    expect("versions equal", Install.compare("0.2", "0.2.0"), 0);
+    expect("age", Arrays.asList(Helper.age(30_000), Helper.age(300_000), Helper.age(3 * 3600_000L), Helper.age(86400_000L), Helper.age(3 * 86400_000L)),
+      "[now, 5 min, 3 h, 1 day, 3 days]");
+    expect("menu bar picture at 2x", Helper.draw(7, 2).getWidth(), 44);
+    expect("count drawn in red", Integer.toHexString(Helper.draw(7, 1).getRGB(4, 11)).startsWith("ffd6"), true);
+
+    // the jar a module installs: every class of the package, and they load from it alone
+    if (args.length > 0) {
+      final Path classes = Path.of(args[0], "vbase", "pending");
+      final TreeSet<String> compiled;
+      try (Stream<Path> s = Files.list(classes)) {
+        compiled = s.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".class"))
+          .map(n -> n.replaceFirst("\\.class$", "")).collect(Collectors.toCollection(TreeSet::new));
+      }
+      expect("Install.CLASSES is the whole package", new TreeSet<>(Install.CLASSES), compiled);
+    }
+    final Path jar = tmp.resolve("h").resolve(Install.JAR);
+    Install.writeJar(jar);
+    expect("jar version", Install.installedVersion(jar), Helper.VERSION);
+    try (JarFile j = new JarFile(jar.toFile())) {
+      expect("jar main class", j.getManifest().getMainAttributes().getValue("Main-Class"), "vbase.pending.Helper");
+    }
+    try (URLClassLoader cl = new URLClassLoader(new URL[] {jar.toUri().toURL()}, ClassLoader.getPlatformClassLoader())) {
+      final List<String> loaded = new ArrayList<>();
+      for (String c : Install.CLASSES) loaded.add(Class.forName("vbase.pending." + c, true, cl).getSimpleName());
+      expect("every class loads from the jar alone (no Vassal)", loaded.size(), Install.CLASSES.size());
+    }
+    final List<String> cmd = Install.command("/j/bin/java", jar);
+    expect("helper command runs the jar", cmd.subList(cmd.size() - 2, cmd.size()), Arrays.asList("-jar", jar.toString()));
+    expect("under test: installs, never starts", Install.ensure(true).contains("started"), false);
+
+    deleteAll(tmp.toFile());
+    System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
+    if (fails > 0) System.exit(1);
+  }
+
+  private static void deleteAll(File f) {
+    final File[] k = f.listFiles();
+    if (k != null) for (File c : k) deleteAll(c);
+    f.delete();
+  }
+}

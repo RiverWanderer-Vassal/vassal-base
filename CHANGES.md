@@ -2,6 +2,13 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## Unreleased
+- `vbase.pending`: pending moves. Modules report waiting games (`Pending.report`), a game server
+  (`Pending.server`) or a watched folder of move files (`Pending.watch`); the helper (`Install.ensure`) shows the
+  count in the menu bar or tray, outside Vassal. No Vassal classes. See docs/pending-moves.md.
+- **Both cores:** nothing yet. To take it up: a badge preference, `Install.ensure(true)` at load, and the family's
+  sources.
+
 ## v0.1.1
 - `vbase.vassalfix.DockName`: no Dock-name restart when the system property `vbase.test` is true. On a Mac with
   a display the restart halted the test process after its first check, and the run still ended "OK".

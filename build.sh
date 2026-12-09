@@ -17,6 +17,11 @@ for L in "$LIBMIN" "$LIB"; do
   $RUN -Dvbase.test=true -cp "out/classes:out/test:$L/*" vbase.vassalfix.VassalFixTest out | tee out/test.log
   # a test process that stopped early (e.g. halted) can exit 0: success is the "ALL OK" line, nothing less
   grep -qx "ALL OK" out/test.log || { echo "TESTS FAILED: no ALL OK"; exit 1; }
+  # the pending-moves helper uses no Vassal: its tests run once, on the classes alone
+  if [ "$L" = "$LIBMIN" ]; then
+    $RUN -Dvbase.test=true -Djava.awt.headless=true -cp "out/classes:out/test" vbase.pending.PendingTest out/classes | tee out/test.log
+    grep -qx "ALL OK" out/test.log || { echo "TESTS FAILED: no ALL OK"; exit 1; }
+  fi
   [ "$L" = "$LIB" ] && break
 done
 echo "BUILD OK"
