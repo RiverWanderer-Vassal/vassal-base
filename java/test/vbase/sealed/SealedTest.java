@@ -36,7 +36,13 @@ public final class SealedTest {
     final Sealed.OpenCommand oc = new Sealed.OpenCommand(what, side, "a\tb|c", salt);
     final Sealed.OpenCommand ob = (Sealed.OpenCommand) s.decode(s.encode(oc));
     expect("an opening round-trips, tabs and all", ob.text + "|" + ob.salt, "a\tb|c|" + salt);
-    expect("the opening checks against the seal", Sealed.commitment(what, side, text, salt).equals(c), true);
+    final String salt64 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    final String cp = Sealed.commitment(what, side, "B-52|Reserve", salt64);
+    expect("the opening checks against the seal", Sealed.checks(cp, what, side, "B-52|Reserve", salt64), true);
+    expect("another choice does not", Sealed.checks(cp, what, side, "B-52|Norway", salt64), false);
+    // the same bytes split differently: text "B-52", salt "Reserve|<salt>" (refused: not a seal's salt)
+    expect("a \"|\" cannot move the split between choice and salt", Sealed.checks(cp, what, side, "B-52", "Reserve|" + salt64), false);
+    expect("a salt that is not a seal's is refused", Sealed.checks(Sealed.commitment(what, side, text, "x"), what, side, text, "x"), false);
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
     if (fails > 0) System.exit(1);
   }

@@ -153,6 +153,12 @@ public final class Sealed implements GameComponent, CommandEncoder {
     return Fair.hex(Fair.sha((VERSION + "|" + what + "|" + side + "|" + text + "|" + salt).getBytes(StandardCharsets.UTF_8)));
   }
 
+  /** Whether an opening matches its seal. The salt must be a seal's own (64 hex digits, no "|"), so a "|" in the
+   *  choice cannot move the boundary between choice and salt. */
+  static boolean checks(String commitment, String what, String side, String text, String salt) {
+    return salt != null && salt.matches("[0-9a-f]{64}") && commitment.equals(commitment(what, side, text, salt));
+  }
+
   static String lock(byte[] secret, String what, String side, String commitment, String plain) {
     try {
       final byte[] iv = new byte[12];
@@ -196,7 +202,7 @@ public final class Sealed implements GameComponent, CommandEncoder {
     Seal x = seals.get(key(c.what, c.side));
     boolean ok = true;
     if (x == null) x = new Seal("", "");   // never sealed: the game needed no sealing
-    else if (!x.commitment.equals(commitment(c.what, c.side, c.text, c.salt))) { ok = false; warn(t("sealed.warn.mismatch", c.side, c.what)); }
+    else if (!checks(x.commitment, c.what, c.side, c.text, c.salt)) { ok = false; warn(t("sealed.warn.mismatch", c.side, c.what)); }
     x.text = c.text; x.ok = ok;
     seals.put(key(c.what, c.side), x);
     try { host.opened(c.what, c.side, c.text, ok); } catch (RuntimeException e) { warn(String.valueOf(e)); }
