@@ -117,6 +117,7 @@ public final class TurnBased implements GameComponent, CommandEncoder {
     gm.getGameState().addGameComponent(t);
     running = t;
     FairPlay.alsoSecure(TurnBased::active);
+    vbase.sealed.Sealed.alsoWanted(TurnBased::active);
     if (gm.isEditorOpen()) return;
     LogTap.listen(TurnBased::logged);
     t.games = new StringConfigurer(PREF_GAMES, null, "");

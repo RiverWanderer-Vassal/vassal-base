@@ -2,6 +2,13 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.7.0: sealed, then revealed
+- `vbase.sealed.Sealed`: secret simultaneous choices between computers (docs/sealed.md); on by default in games
+  between people and in turn-based rooms (`TurnBased` turns it on).
+- **vassal-module-core:** sync; core-rules gets "Sealed choices". A module with simultaneous secret choices (2nd Fleet's
+  strategic air assignment) uses it.
+- **cc-ue-core:** nothing required.
+
 ## v0.6.1: TurnBased.applying()
 - `vbase.room.TurnBased.applying()`: true while commands from the room are being executed, so a module's listener
   (an Undo record) can tell the opponent's moves from its own player's without looking at the stack.
