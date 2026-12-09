@@ -154,6 +154,23 @@ public final class Helper {
       }
     }
     menu.addSeparator();
+    // start Vassal's Module Manager: the newest copy, and any other installed version
+    final List<Installs.Copy> copies = Installs.find();
+    if (!copies.isEmpty()) {
+      final MenuItem openNewest = new MenuItem("Open " + copies.get(0).label());
+      openNewest.addActionListener(e -> startVassal(copies.get(0)));
+      menu.add(openNewest);
+      if (copies.size() > 1) {
+        final java.awt.Menu other = new java.awt.Menu("Open another Vassal");
+        for (Installs.Copy c : copies.subList(1, copies.size())) {
+          final MenuItem mi = new MenuItem(c.label());
+          mi.addActionListener(e -> startVassal(c));
+          other.add(mi);
+        }
+        menu.add(other);
+      }
+      menu.addSeparator();
+    }
     // Quit only: starting at login is turned off where the system does it (Mac: System Settings, Login Items;
     // Windows: Task Manager, Startup apps), or from a module's Preferences (Mark, 9 Dec 2026)
     final MenuItem quit = new MenuItem("Quit");
@@ -167,6 +184,15 @@ public final class Helper {
     if (!fresh.isEmpty()) {
       final String what = fresh.size() == 1 ? fresh.get(0).entry.label() : fresh.size() + " games";
       tray.displayMessage("Your move", what + (fresh.size() == 1 ? " waits on you." : " wait on you."), TrayIcon.MessageType.INFO);
+    }
+  }
+
+  private static void startVassal(Installs.Copy c) {
+    try {
+      Installs.start(c);
+      log("started " + c.label() + " from " + c.start);
+    } catch (IOException | RuntimeException x) {
+      log("cannot start " + c.start + ": " + x);
     }
   }
 

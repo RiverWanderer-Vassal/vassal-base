@@ -128,6 +128,23 @@ public final class PendingTest {
     expect("bad file said", String.valueOf(bc.problems.get("bad")).startsWith("unreadable"), true);
     expect("newer file said", bc.problems.get("future"), "written by a newer module: update the helper");
 
+    // installed copies of Vassal, newest first
+    final Path apps = tmp.resolve("Applications");
+    for (String[] a : new String[][] {{"VASSAL.app", "3.8.4"}, {"VASSAL 3.7.30.app", "3.7.30"}, {"VASSAL BigMac.app", "3.8.4"}, {"Vassal 2.app", "3.10.1"}}) {
+      final Path c = Files.createDirectories(apps.resolve(a[0]).resolve("Contents"));
+      Files.write(c.resolve("Info.plist"), ("<plist><dict><key>CFBundleShortVersionString</key>\n  <string>" + a[1] + "</string></dict></plist>").getBytes());
+    }
+    Files.createDirectories(apps.resolve("Notes.app").resolve("Contents"));
+    expect("Mac copies, newest first", Installs.find(Arrays.asList(apps), "mac"),
+      "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4, Vassal 3.8.4 (VASSAL BigMac), Vassal 3.7.30]");
+    final Path progFiles = tmp.resolve("Program Files");
+    Files.createDirectories(progFiles.resolve("VASSAL-3.7.12"));
+    Files.write(progFiles.resolve("VASSAL-3.7.12").resolve("VASSAL.exe"), new byte[1]);
+    Files.createDirectories(progFiles.resolve("VASSAL-3.8.4"));
+    Files.write(progFiles.resolve("VASSAL-3.8.4").resolve("VASSAL.exe"), new byte[1]);
+    Files.createDirectories(progFiles.resolve("VASSAL-3.6.0"));   // uninstalled: no VASSAL.exe
+    expect("Windows copies", Installs.find(Arrays.asList(progFiles), "win"), "[Vassal 3.8.4, Vassal 3.7.12]");
+
     // the helper's bits
     expect("versions by number", Install.compare("0.10.0", "0.9.9") > 0, true);
     expect("versions equal", Install.compare("0.2", "0.2.0"), 0);

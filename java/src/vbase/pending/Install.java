@@ -37,7 +37,7 @@ public final class Install {
 
   /** Every class of the helper. The tests check this against the compiled package. */
   static final List<String> CLASSES = Arrays.asList("Json", "Json$P", "Entry", "Pending", "Collector",
-    "Collector$Fetch", "Collector$Item", "Helper", "Install", "Icon");
+    "Collector$Fetch", "Collector$Item", "Helper", "Install", "Icon", "Installs", "Installs$Copy");
 
   static final String JAR = "vassal-pending-helper.jar";
   static final String MAC_ID = "vbase.pending-helper";
