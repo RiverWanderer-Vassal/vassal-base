@@ -2,6 +2,11 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.10.1: pending moves greys out a running Vassal
+- `vbase.pending`: the helper's "Open Vassal" items are greyed out, marked "(running)", for a copy of Vassal whose
+  Module Manager is already open (`Installs.Copy.running`). Helper version 0.10.1.
+- **Both cores:** nothing required.
+
 ## v0.10.0: Discord options as in the C&C UE modules
 - Tools menu: **Turn-based games…** and **Sign in with Discord…** below Vassal's dividing line (`vbase.ui.ToolsMenu`),
   worded as CCN UE. Sign in with Discord opens the "Discord notes" window (sign in, Unlink, Refresh, notes for new games
