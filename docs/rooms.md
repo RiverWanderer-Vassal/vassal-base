@@ -1,0 +1,58 @@
+# Turn-based play on the server
+
+`vbase.room`: any module's games played turn by turn through the Fair Play service's game rooms, the same rooms the
+C&C UE modules use (fairplay-service `src/rooms.js`): no files to swap, the moves live when both players are in, a
+Discord note when it is your move, and a move timer.
+
+## What players see
+A **Turn-based** button on the toolbar, with:
+- **Start this game as turn-based…** (a game is open): choose your side and a move timer (none, 1, 3 or 7 days). The
+  game goes to the server as it stands, and its code (32 letters and digits) is copied for you to send to the others.
+- **Join a turn-based game…**: paste the code, choose a free side; the game opens as the starter left it, with every
+  move since played in order.
+- While in one: whose move it is (also on the button and in the Discord status), the code, Fetch the latest moves,
+  Pass the move to… (for when the game can't tell whose move is next), Claim the game when the side to move ran out of
+  time, and the game's Fair Play record.
+- **Discord notes when it is my move…**: signs the player in with Discord once (in the browser); from then on the
+  "Vassal" Discord app tells them when it is their move and they are not in the game.
+- Saving and opening a save or log of a turn-based game on the same computer picks the game up again from the server.
+- Bot games are never turn-based: they stay on one computer.
+
+## How it works
+- **What travels is Vassal's own commands.** `RoomLogger` (in the buildFile in place of Vassal's BasicLogger) sees
+  every command this player makes: moves by the module's own code, Vassal's drags and menus, chat, Fair Play rolls. A
+  short pause (1.5 seconds) after the last one, they are sent as one move. Every other computer executes and logs it,
+  as if it had come over Vassal's server.
+- **The start:** the game as it stood when it was started (a saved game) is the room's first actions; joining loads it.
+- **Parts:** a room action holds at most 8,000 characters, so each payload is compressed and cut into parts
+  (`Frames`: `vbr1|kind|part|parts|data`).
+- **Turns:** the room accepts a move only from the side whose decision it is. After each move the module says whose
+  decision comes next (`Host.awaiting()`). A change made out of turn (a chat line after passing the move) waits and goes
+  with the player's next move.
+- **Seats** are the sides, made safe for the room (letters, digits, `_`, `-`). A seat's token comes from this computer's
+  identity (`Identity`: a random root secret in Vassal's configuration folder, owner-only), never from Vassal's
+  password; the room keeps only its hash. The first claim on a seat wins.
+- **Fair Play:** the room shares the game's Fair Play record (the same id), and a turn-based game's rolls are always
+  secured.
+- **Removal:** a room nobody joined goes after 7 days, any other 60 days after its last move (service settings).
+
+## Using it
+```java
+FairPlay.start(fairHost);
+TurnBased.start(new TurnBased.Host() {
+  public String serviceModule() { return "ExampleGame"; }
+  public String awaiting()      { return game.over() ? null : game.sideToMove(); }   // a roster side
+});
+```
+Optional: `label()` (the scenario), `sides()`, `turn()`, `bot()`, `text(key, args)` for translations. The Discord
+status shows "Turn-based · your move" when `DiscordStatus.Host.turnBased()` returns `TurnBased.status()`.
+The module's buildFile must use `vbase.room.RoomLogger` in place of `VASSAL.build.module.BasicLogger`.
+
+## Not yet
+Anticipated moves (answering ahead for the other side), the game list and invitations by player name (Discord
+accounts), and moving a seat to another computer: the service has them (C&C UE uses them); the module side comes next.
+
+## Tests
+`vbase.room.RoomTest` (frames, JSON, seat ids, identity, texts). `vbase.room.RoomServiceTest` against a local service
+(`-Dvbase.diceUrl=http://127.0.0.1:8787`): open, claims, the start in parts, a move, the turn check, live; skipped
+otherwise.

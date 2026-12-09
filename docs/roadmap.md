@@ -26,7 +26,7 @@ and all vassal modules")
 Taken ahead of steps 3 to 5, from the C&C UE modules, each its own release:
 - **Discord status** (`vbase.discord`, v0.3.0).
 - **Fair Play dice** (`vbase.fair`, v0.4.0): secured rolls from the Fair Play service, signed and checked on every computer.
-- **Turn-based play on the server** (`vbase.room`): the game's moves kept in a room on the service, opened from the
+- **Turn-based play on the server** (`vbase.room`, v0.5.0): the game's moves kept in a room on the service, opened from the
   server with no file to swap, live when both are in, Discord notes when it is your move, move timers; feeds the
   pending-moves badge (`vbase.pending`).
 - **Hidden hands** (`vbase.hands`): cards dealt by the service, so no computer holds another player's hand.
