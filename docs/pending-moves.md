@@ -78,8 +78,11 @@ By hand, from any copy of the package: `java -cp vassal-pending-helper.jar vbase
 ## In a module: the switch (`vbase.badge.PendingBadge`, v0.12.0)
 Installing puts a login item on the player's computer, so it needs their clear yes (Mark, 10 Dec 2026: "ask the
 player once"). One call from the module's addTo, `PendingBadge.start(() -> "waterloo200")` (the release key), adds a
-preference on the General tab and asks once as the module opens, unless the helper is already installed (the player
-said yes in another module: this one joins). Only while it is on does the module call `Install.ensure(true)`,
+preference on the General tab. The player is asked once for all their modules (Mark, 10 Dec 2026: "if the badge is
+already installed, turn it on per module. If first time for any module prompt, otherwise take the last answer"): a
+module new to this computer turns itself on when the helper is installed, else takes the player's last answer in any
+module (`pending-badge-answer.txt` beside the helper's folder), and asks only when there is none. Changing the
+preference in any module becomes the last answer. Only while it is on does the module call `Install.ensure(true)`,
 `Pending.module(...)` (its version and full releases, for the update line) and `TurnBased.badge(...)`; turning it off
 calls `Pending.remove` for the module's own source only: other modules may still use the helper. The player stops the
 helper itself from its own Settings (Start at login) or Quit; `Install.uninstall()` is for a deliberate "remove the

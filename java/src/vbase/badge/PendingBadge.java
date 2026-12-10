@@ -21,9 +21,11 @@ import javax.swing.Timer;
  *
  * <pre>  PendingBadge.start(() -> "waterloo200");   // the module's release key, as its release tags</pre>
  *
- * <p>It adds a preference (General tab) and, as the module opens, asks the player once whether to show their waiting
- * games in the menu bar (Mac) or system tray: the helper starts at login, so it needs their yes. A player who already
- * has the helper from another module is not asked; this module simply joins it. While the switch is on the module
+ * <p>It adds a preference (General tab). The helper starts at login, so it needs the player's yes, asked once for all
+ * their modules (Mark, 10 Dec 2026: "if the badge is already installed, turn it on per module. If first time for any
+ * module prompt, otherwise take the last answer"): a module new to this computer turns the badge on by itself when the
+ * helper is installed, else takes the player's last answer in any module (a shared file beside the helper), and asks
+ * only when there is none. A change of the preference in any module becomes the last answer. While the switch is on the module
  * installs or updates the helper ({@code Install.ensure}), says which version it is and where its full releases are
  * ({@code Pending.module}, for the helper's update line) and feeds its turn-based games ({@code TurnBased.badge}).
  * Turned off, it takes only this module's line away ({@code Pending.remove}): other modules may still use the helper,
@@ -88,10 +90,17 @@ public final class PendingBadge {
     b.asked = new BooleanConfigurer(ASKED, null, Boolean.FALSE);
     gm.getPrefs().addOption(null, b.asked);   // hidden: whether the player has been asked
     if (!Boolean.TRUE.equals(b.asked.getValue())) {
-      if (helperInstalled()) b.answer(true);                         // said yes in another module: join it
+      final Boolean last = lastAnswer();
+      if (helperInstalled()) b.answer(true);                         // the helper is here: this module joins it
+      else if (last != null) b.answer(last);                         // the player's last answer, in any module
       else if (host.ask() && !Boolean.getBoolean("vbase.test")) b.askLater();
     }
-    final PropertyChangeListener l = e -> b.apply(Boolean.TRUE.equals(b.pref.getValue()));
+    final PropertyChangeListener l = e -> {
+      final boolean v = Boolean.TRUE.equals(b.pref.getValue());
+      b.asked.setValue(Boolean.TRUE);
+      saveAnswer(v);
+      b.apply(v);
+    };
     b.pref.addPropertyChangeListener(l);
     b.apply(Boolean.TRUE.equals(b.pref.getValue()));
   }
@@ -109,6 +118,7 @@ public final class PendingBadge {
   /** Records the player's answer (or the join), which turns the switch on or off. */
   void answer(boolean yes) {
     asked.setValue(Boolean.TRUE);
+    saveAnswer(yes);
     pref.setValue(yes);
     apply(yes);
   }
@@ -151,6 +161,30 @@ public final class PendingBadge {
   static boolean helperInstalled() {
     try { return Files.isRegularFile(vbase.pending.Install.dir().resolve("current.txt")); }
     catch (RuntimeException x) { return false; }
+  }
+
+  /** The shared last answer, beside the helper's folder: "yes", "no", or none (never asked on this computer). */
+  static java.nio.file.Path answerFile() {
+    return vbase.pending.Install.dir().getParent().resolve("pending-badge-answer.txt");
+  }
+
+  static Boolean lastAnswer() {
+    try {
+      final String a = Files.readString(answerFile()).trim();
+      return "yes".equals(a) ? Boolean.TRUE : "no".equals(a) ? Boolean.FALSE : null;
+    } catch (java.io.IOException | RuntimeException x) {
+      return null;
+    }
+  }
+
+  static void saveAnswer(boolean yes) {
+    run(() -> {
+      try {
+        final java.nio.file.Path f = answerFile();
+        Files.createDirectories(f.getParent());
+        Files.writeString(f, yes ? "yes\n" : "no\n");
+      } catch (java.io.IOException | RuntimeException ignored) { }
+    });
   }
 
   String t(String key, Object... args) {

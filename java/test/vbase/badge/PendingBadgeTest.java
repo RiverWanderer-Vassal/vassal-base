@@ -38,6 +38,12 @@ public final class PendingBadgeTest {
     expect("off: the module's line goes", Files.exists(f), false);
     expect("another module's line stays", Files.isRegularFile(vbase.pending.Pending.file("other")), true);
 
+    expect("never asked on this computer: no last answer", PendingBadge.lastAnswer(), null);
+    PendingBadge.saveAnswer(false);
+    expect("a No in one module is the last answer for the next", PendingBadge.lastAnswer(), false);
+    PendingBadge.saveAnswer(true);
+    expect("and a later Yes replaces it", PendingBadge.lastAnswer(), true);
+
     final Path cur = vbase.pending.Install.dir().resolve("current.txt");
     Files.createDirectories(cur.getParent());
     Files.writeString(cur, "vassal-pending-helper-1.jar\n");

@@ -4,8 +4,9 @@ What each release asks of the cores that copy it. Newest first.
 
 ## v0.12.0: the pending-moves badge switch, standard in every module
 - `vbase.badge.PendingBadge.start(() -> "<key>")` (Mark, 10 Dec 2026: "The widget is good. Promote it to standard";
-  ask the player once): a General preference, and a question asked once as the module opens (not when the helper is
-  already installed by another module: this one joins it). On: `Install.ensure(true)`, `Pending.module(...)` with the
+  asked once for all modules): a General preference; a module new to this computer turns itself on when the helper is
+  installed, else takes the player's last answer in any module (a shared file beside the helper), and asks only when
+  there is none. On: `Install.ensure(true)`, `Pending.module(...)` with the
   module's version and its full releases on vassal-module-issues (tag `<key>-vX.Y.Z`), `TurnBased.badge(...)`. Off:
   this module's line only (`Pending.remove`). `PendingBadge.stop()` as the module closes. No question under `vbase.test`.
 - **vassal-module-core:** sync; call `PendingBadge.start` in every module's addTo, with its release key; add
