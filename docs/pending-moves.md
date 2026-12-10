@@ -8,6 +8,11 @@ The mark is the Vassal Plus icon (art/vassal-plus): faded when nothing waits, br
 red pill on its right when games wait, at the smallest size where the number still reads (9 point bold); two digits
 and "99+" widen it ([preview](pending-moves-icon.png)). The tooltip and the menu say the same in words.
 
+The menu also starts Vassal: "Open Vassal x.y.z" is the newest published release installed, "Open another Vassal"
+lists other releases, and "Open a Vassal dev build" lists builds from source (a `-SNAPSHOT` library named in
+Vengine.jar, or a version with more than numbers). A copy whose Module Manager is running is greyed out. The Vassal
+update notice compares the newest release on GitHub with the newest release installed, never with a dev build.
+
 There is no separate download: it ships inside any module that supports it. The first such module the player opens
 installs it; a module carrying a newer helper updates it (the running helper restarts itself).
 
