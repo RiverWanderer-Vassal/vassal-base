@@ -159,6 +159,7 @@ public final class PendingTest {
     Pending.remove("his2");
     expect("summary", Helper.summary(3, 1), "3 games wait on you  \u00b7  1 update");
     expect("summary, nothing", Helper.summary(0, 0), "No games wait on you");
+    expect("mouseover names the helper and its version", Helper.tooltip(0, 0), "Vassal Helper " + Helper.VERSION + "\nNo games wait on you");
 
     // recent games, newest first, only files that exist
     final Path g1 = Files.write(tmp.resolve("g1.vsav"), new byte[1]), g2 = Files.write(tmp.resolve("g2.vsav"), new byte[1]);

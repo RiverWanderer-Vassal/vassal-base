@@ -55,7 +55,7 @@ public final class Helper {
   private Helper() { }
 
   /** This helper's version: vassal-base's, raised with each release that changes the helper. */
-  public static final String VERSION = "0.12.1";
+  public static final String VERSION = "0.12.2";
   static final int TICK_SECONDS = 20;
 
   private static Path folder;
@@ -91,7 +91,7 @@ public final class Helper {
     updates = new Updates(folder, Collector::httpGet);
     settings = new Settings(folder).load();
     EventQueue.invokeAndWait(() -> {
-      tray = new TrayIcon(icon(0), "Vassal: no games waiting");
+      tray = new TrayIcon(icon(0), tooltip(0, 0));
       tray.setImageAutoSize(false);
       try {
         SystemTray.getSystemTray().add(tray);
@@ -188,6 +188,11 @@ public final class Helper {
     }
   }
 
+  /** The mouseover: the helper and its version, then how things stand (Mark, 10 Dec 2026: as Dropbox shows it). */
+  static String tooltip(int games, int ups) {
+    return "Vassal Helper " + VERSION + "\n" + summary(games, ups);
+  }
+
   /** The menu's first line and the tooltip: "3 games wait on you · 1 update". */
   static String summary(int games, int ups) {
     final String g = games == 0 ? "No games wait on you" : games + (games == 1 ? " game waits" : " games wait") + " on you";
@@ -204,7 +209,7 @@ public final class Helper {
     final int n = v.items.size();
     final String sig = v.signature(System.currentTimeMillis());
     tray.setImage(icon(n, !v.updates.isEmpty()));
-    tray.setToolTip("Vassal: " + summary(n, v.updates.size()));
+    tray.setToolTip(tooltip(n, v.updates.size()));
     notifyFresh(v);
     if (sig.equals(shown)) return;
     shown = sig;
