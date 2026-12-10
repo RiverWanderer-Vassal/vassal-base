@@ -2,6 +2,11 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.12.2: the pending-moves mouseover shows the helper's version
+- `vbase.pending`: the mark's mouseover reads "Vassal Helper 0.12.2" with how things stand on the line below, as
+  Dropbox's does. Helper version 0.12.2.
+- **Both cores:** nothing required.
+
 ## v0.12.1: the Vassal update notice works
 - `vbase.pending`: the Vassal update check asks GitHub for the latest release alone (`releases/latest`, about 20 KB).
   Vassal's full release list is about 1.7 MB a page, over the 1 MB an answer may be, so the check never got an answer
