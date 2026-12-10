@@ -152,6 +152,13 @@ public final class PendingTest {
     expect("asked GitHub once per repository", gh[0], 2);
     upd.find(t0 + 3600_000L, true, "3.8.4", st);
     expect("not asked again within a day", gh[0], 2);
+    // a failure kept by an older helper is asked again at once
+    final Path uc = pf.resolve("cache").resolve("updates.json");
+    final String keep = new String(Files.readAllBytes(uc));
+    Files.write(uc, ("{\"vassal\": {\"tried\": " + (t0 + 3600_000L) + ", \"error\": \"answer too long\"}}").getBytes());
+    expect("an older helper's failure is asked again", upd.find(t0 + 7200_000L, true, "3.8.4", st).toString().contains("vassal 3.8.5"), true);
+    expect("asked again (Vassal, and the module the file no longer holds)", gh[0], 4);
+    Files.write(uc, keep.getBytes());
     expect("up to date: no line", upd.find(t0, false, "3.8.5", st).size(), 1);
     st.skipped.add("hereistand 0.3.44");
     expect("Don't remind me", upd.find(t0, false, "3.8.4", st), "[vassal 3.8.5]");

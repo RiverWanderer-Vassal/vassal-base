@@ -104,9 +104,13 @@ final class Updates {
     final Object c = cache.get(key);
     final Map<?, ?> old = c instanceof Map ? (Map<?, ?>) c : null;
     final long tried = old == null ? 0 : Json.num(old, "tried", 0);
-    if (!ask || (old != null && now - tried < EVERY && tried <= now)) return old;
+    // an answer kept by another helper version is asked again at once: an older helper may have kept a failure this
+    // one would not have (Mark, 10 Dec 2026: 0.11.2's "answer too long" held back 0.12.2's Vassal notice for an hour)
+    final boolean mine = old != null && Helper.VERSION.equals(Json.str(old, "helper"));
+    if (!ask || (mine && now - tried < EVERY && tried <= now)) return old;
     final Map<String, Object> m = new LinkedHashMap<>();
     m.put("tried", now);
+    m.put("helper", Helper.VERSION);
     try {
       if (!repo.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) throw new IOException("not a GitHub repository: " + repo);
       final List<Object> all = new ArrayList<>();
