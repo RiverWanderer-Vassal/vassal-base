@@ -11,6 +11,12 @@ What each release asks of the cores that copy it. Newest first.
   this module's line only (`Pending.remove`). `PendingBadge.stop()` as the module closes. No question under `vbase.test`.
 - **vassal-module-core:** sync; call `PendingBadge.start` in every module's addTo, with its release key; add
   `vbase/badge` to core-files.txt. **cc-ue-core:** may use it the same way (key e.g. `ccn`), or keep its own switch.
+## v0.11.2: pending moves tells Vassal dev builds from releases
+- `vbase.pending`: "Open Vassal" starts the newest published release installed; development builds (a `-SNAPSHOT`
+  library in Vengine.jar's Class-Path, or a version with more than numbers) are listed under "Open a Vassal dev build",
+  and the Vassal update notice is measured against the newest release installed, so a dev build never hides it.
+  jpackage-built apps (Contents/app) show as running too. Helper version 0.11.2.
+- **Both cores:** nothing required.
 
 ## v0.11.1: a larger pending-moves mark
 - `vbase.pending`: the helper's menu bar mark is drawn at the bar's full height (22 points, 44 pixels on Retina)
