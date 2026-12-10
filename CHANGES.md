@@ -2,6 +2,12 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.12.3: update answers kept by an older helper are asked again
+- `vbase.pending`: each kept update answer names the helper version that got it; a new helper asks again at once
+  rather than trusting an older one's answer (an older helper's "answer too long" held back the Vassal notice).
+  Helper version 0.12.3.
+- **Both cores:** nothing required.
+
 ## v0.12.2: the pending-moves mouseover shows the helper's version
 - `vbase.pending`: the mark's mouseover reads "Vassal Helper 0.12.2" with how things stand on the line below, as
   Dropbox's does. Helper version 0.12.2.

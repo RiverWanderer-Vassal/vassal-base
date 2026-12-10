@@ -55,7 +55,7 @@ public final class Helper {
   private Helper() { }
 
   /** This helper's version: vassal-base's, raised with each release that changes the helper. */
-  public static final String VERSION = "0.12.2";
+  public static final String VERSION = "0.12.3";
   static final int TICK_SECONDS = 20;
 
   private static Path folder;
