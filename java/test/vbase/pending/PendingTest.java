@@ -268,7 +268,31 @@ public final class PendingTest {
     }
     Files.createDirectories(apps.resolve("Notes.app").resolve("Contents"));
     expect("Mac copies, newest first", Installs.find(Arrays.asList(apps), "mac"),
-      "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4, Vassal 3.8.4 (VASSAL BigMac), Vassal 3.7.30]");
+      "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4, Vassal 3.8.4 (VASSAL BigMac) [dev], Vassal 3.7.30]");
+    // development builds apart from releases; updates measured against the newest release installed
+    expect("dev builds", Arrays.asList(Installs.dev("3.8.2", "VASSAL", null), Installs.dev("3.8.2", "VASSAL 3.8.2", null),
+      Installs.dev("3.7.12", "VASSAL-3.7.12", null), Installs.dev("3.8.4-SNAPSHOT", "VASSAL", null), Installs.dev("3.8.4-12-gabc1234", "VASSAL", null),
+      Installs.dev("3.8.4", "VASSAL BigMac", null), Installs.dev("3.9.0-beta2", "VASSAL 3.9.0-beta2", null),
+      Installs.dev("3.8.3", "VASSAL 2", true), Installs.dev("3.8.4", "VASSAL", false), Installs.dev("3.8.4", "VASSAL BigMac", false)),
+      "[false, false, false, true, true, true, true, true, false, false]");
+    expect("update measured against the newest release", Helper.installedRelease(Installs.find(Arrays.asList(apps), "mac")), "3.10.1");
+    final Path shiny = Files.createDirectories(tmp.resolve("ShinyApps"));
+    for (String[] a : new String[][] {{"VASSAL.app", "3.8.2", "Resources/Java", "lib/vassal-deprecation-3.8.2.jar"},
+      {"VASSAL Notes Issue.app", "3.8.5", "app", "lib/vassal-deprecation-3.8.5-SNAPSHOT.jar"}}) {
+      final Path c = Files.createDirectories(shiny.resolve(a[0]).resolve("Contents"));
+      Files.write(c.resolve("Info.plist"), ("<key>CFBundleShortVersionString</key><string>" + a[1] + "</string>").getBytes());
+      final java.util.jar.Manifest mf = new java.util.jar.Manifest();
+      mf.getMainAttributes().put(java.util.jar.Attributes.Name.MANIFEST_VERSION, "1.0");
+      mf.getMainAttributes().put(java.util.jar.Attributes.Name.CLASS_PATH, a[3]);
+      final Path jar = Files.createDirectories(c.resolve(a[2])).resolve("Vengine.jar");
+      try (java.util.jar.JarOutputStream jo = new java.util.jar.JarOutputStream(Files.newOutputStream(jar), mf)) { }
+    }
+    final List<Installs.Copy> sh = Installs.find(Arrays.asList(shiny), "mac");
+    expect("a dev build is listed but not the default", sh + " " + Installs.newestRelease(sh), "[Vassal 3.8.5 (VASSAL Notes Issue) [dev], Vassal 3.8.2] Vassal 3.8.2");
+    expect("a dev build hides no update", Helper.installedRelease(sh), "3.8.2");
+    final String notes = shiny.resolve("VASSAL Notes Issue.app").toString();
+    Installs.markRunning(sh, Arrays.asList(new String[][] {{notes + "/Contents/MacOS/VASSAL", notes + "/Contents/MacOS/VASSAL"}}));
+    expect("a jpackage app's launcher is its Module Manager", sh, "[Vassal 3.8.5 (VASSAL Notes Issue) [dev] (running), Vassal 3.8.2]");
     final Path progFiles = tmp.resolve("Program Files");
     Files.createDirectories(progFiles.resolve("VASSAL-3.7.12"));
     Files.write(progFiles.resolve("VASSAL-3.7.12").resolve("VASSAL.exe"), new byte[1]);
@@ -294,8 +318,8 @@ public final class PendingTest {
       new String[] {"/bin/bash", "/bin/bash " + a3730 + "/Contents/MacOS/VASSAL.sh"},
       new String[] {a384 + "/Contents/MacOS/jre/bin/java", a384 + "/Contents/MacOS/jre/bin/java -Xmx64m -jar /x/vassal-pending-helper.jar"}));
     expect("running Module Manager as macOS reports it", macs2,
-      "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4, Vassal 3.8.4 (VASSAL BigMac), Vassal 3.7.30 (running)]");
-    expect("running Module Manager marked", macs, "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4 (running), Vassal 3.8.4 (VASSAL BigMac), Vassal 3.7.30]");
+      "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4, Vassal 3.8.4 (VASSAL BigMac) [dev], Vassal 3.7.30 (running)]");
+    expect("running Module Manager marked", macs, "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4 (running), Vassal 3.8.4 (VASSAL BigMac) [dev], Vassal 3.7.30]");
     final List<Installs.Copy> wins = Installs.find(Arrays.asList(progFiles), "win");
     final String w384 = progFiles.resolve("VASSAL-3.8.4").toString();
     Installs.markRunning(wins, Arrays.asList(new String[] {w384 + java.io.File.separator + "jre" + java.io.File.separator + "bin" + java.io.File.separator + "javaw.exe", ""},
