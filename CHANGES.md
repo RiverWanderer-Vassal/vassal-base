@@ -2,6 +2,15 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.12.0: the pending-moves badge switch, standard in every module
+- `vbase.badge.PendingBadge.start(() -> "<key>")` (Mark, 10 Dec 2026: "The widget is good. Promote it to standard";
+  ask the player once): a General preference, and a question asked once as the module opens (not when the helper is
+  already installed by another module: this one joins it). On: `Install.ensure(true)`, `Pending.module(...)` with the
+  module's version and its full releases on vassal-module-issues (tag `<key>-vX.Y.Z`), `TurnBased.badge(...)`. Off:
+  this module's line only (`Pending.remove`). `PendingBadge.stop()` as the module closes. No question under `vbase.test`.
+- **vassal-module-core:** sync; call `PendingBadge.start` in every module's addTo, with its release key; add
+  `vbase/badge` to core-files.txt. **cc-ue-core:** may use it the same way (key e.g. `ccn`), or keep its own switch.
+
 ## v0.11.1: a larger pending-moves mark
 - `vbase.pending`: the helper's menu bar mark is drawn at the bar's full height (22 points, 44 pixels on Retina)
   instead of 18, to match the other menu bar icons; the pill is unchanged. Helper version 0.11.1.

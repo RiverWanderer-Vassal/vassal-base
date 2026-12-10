@@ -75,12 +75,17 @@ By hand, from any copy of the package: `java -cp vassal-pending-helper.jar vbase
 - System tools are run by full path (`/bin/launchctl`, `%SystemRoot%\System32\reg.exe`, `/usr/bin/id`).
 - Not yet run on Windows or Linux desktops; Windows writes the Run value through `reg import`.
 
+## In a module: the switch (`vbase.badge.PendingBadge`, v0.12.0)
+Installing puts a login item on the player's computer, so it needs their clear yes (Mark, 10 Dec 2026: "ask the
+player once"). One call from the module's addTo, `PendingBadge.start(() -> "waterloo200")` (the release key), adds a
+preference on the General tab and asks once as the module opens, unless the helper is already installed (the player
+said yes in another module: this one joins). Only while it is on does the module call `Install.ensure(true)`,
+`Pending.module(...)` (its version and full releases, for the update line) and `TurnBased.badge(...)`; turning it off
+calls `Pending.remove` for the module's own source only: other modules may still use the helper. The player stops the
+helper itself from its own Settings (Start at login) or Quit; `Install.uninstall()` is for a deliberate "remove the
+helper" command.
+
 ## Still to do in the cores
-- **Opt-in.** Installing puts a login item on the player's computer, so it needs their clear yes: a preference
-  (Preferences, General), **off by default**, or a question asked once. Only when it is on does the module call
-  `Install.ensure(true)` at load; turning it off calls `Pending.remove` for the module's own source only: other
-  modules may still use the helper. The player stops the helper itself from its own Settings (Start at login) or
-  Quit; `Install.uninstall()` is for a deliberate "remove the helper" command. Whether Mark's own modules default it on is his call.
 - Each family's sources: the C&C UE server rooms (`server` or `report`) and a watched folder for play by email.
 - Module tests set `vbase.test=true`: `Install` then writes files only (no registry, launchctl or start), and
   `vbase.pending.appData` / `vbase.pending.home` keep them out of the player's own folders.
