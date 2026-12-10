@@ -2,6 +2,15 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.12.0: the pending-moves badge switch, standard in every module
+- `vbase.badge.PendingBadge.start(() -> "<key>")` (Mark, 10 Dec 2026: "The widget is good. Promote it to standard";
+  asked once for all modules): a General preference; a module new to this computer turns itself on when the helper is
+  installed, else takes the player's last answer in any module (a shared file beside the helper), and asks only when
+  there is none. On: `Install.ensure(true)`, `Pending.module(...)` with the
+  module's version and its full releases on vassal-module-issues (tag `<key>-vX.Y.Z`), `TurnBased.badge(...)`. Off:
+  this module's line only (`Pending.remove`). `PendingBadge.stop()` as the module closes. No question under `vbase.test`.
+- **vassal-module-core:** sync; call `PendingBadge.start` in every module's addTo, with its release key; add
+  `vbase/badge` to core-files.txt. **cc-ue-core:** may use it the same way (key e.g. `ccn`), or keep its own switch.
 ## v0.11.2: pending moves tells Vassal dev builds from releases
 - `vbase.pending`: "Open Vassal" starts the newest published release installed; development builds (a `-SNAPSHOT`
   library in Vengine.jar's Class-Path, or a version with more than numbers) are listed under "Open a Vassal dev build",
