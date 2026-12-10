@@ -137,11 +137,11 @@ public final class PendingTest {
     expect("newest full release of the module", Json.str(Updates.pick(Json.parse(rel), "hereistand"), "html_url"), "https://x/344");
     expect("dev tag is not a version", Updates.versionOf("hereistand-v0.3.45-dev", "hereistand"), null);
     expect("Vassal's own tags", Updates.versionOf("3.8.4", "") + " " + Updates.versionOf("v3.8.5", ""), "3.8.4 3.8.5");
-    final String vrel = "[{\"tag_name\": \"3.9.0-beta1\", \"prerelease\": true, \"html_url\": \"https://v/b\"}, {\"tag_name\": \"3.8.5\", \"html_url\": \"https://v/385\"}]";
     final int[] gh = {0};
     final Collector.Fetch ghFetch = (u, h) -> {
       gh[0]++;
-      return u.contains("vassalengine") ? vrel : rel;
+      if (u.contains("vassalengine")) return u.endsWith("/releases/latest") ? "{\"tag_name\": \"3.8.5\", \"html_url\": \"https://v/385\"}" : "too long";
+      return rel;
     };
     Pending.module("his2", "Here I Stand", "0.3.40", "RiverWanderer-Vassal/vassal-module-issues", "hereistand");
     final Settings st = new Settings(pf).load();

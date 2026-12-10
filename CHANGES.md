@@ -2,6 +2,12 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.12.1: the Vassal update notice works
+- `vbase.pending`: the Vassal update check asks GitHub for the latest release alone (`releases/latest`, about 20 KB).
+  Vassal's full release list is about 1.7 MB a page, over the 1 MB an answer may be, so the check never got an answer
+  and no Vassal update was ever shown. Helper version 0.12.1.
+- **Both cores:** nothing required.
+
 ## v0.12.0: the pending-moves badge switch, standard in every module
 - `vbase.badge.PendingBadge.start(() -> "<key>")` (Mark, 10 Dec 2026: "The widget is good. Promote it to standard";
   asked once for all modules): a General preference; a module new to this computer turns itself on when the helper is
