@@ -109,9 +109,16 @@ final class Updates {
     m.put("tried", now);
     try {
       if (!repo.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) throw new IOException("not a GitHub repository: " + repo);
-      // every page (a shared releases repository holds many modules), at most 5 x 100 releases
       final List<Object> all = new ArrayList<>();
-      for (int page = 1; page <= 5; page++) {
+      // Vassal's own: GitHub's latest full release alone. Its full list, with long release notes, runs past the 1 MB
+      // an answer may be, so the check never got an answer (Mark, 10 Dec 2026: no notice with 3.8.2 installed).
+      if (tag.isEmpty()) {
+        final Object o = Json.parse(fetch.get("https://api.github.com/repos/" + repo + "/releases/latest",
+          Map.of("Accept", "application/vnd.github+json")));
+        if (o instanceof Map) all.add(o);
+      }
+      // a module's: every page (a shared releases repository holds many modules), at most 5 x 100 releases
+      for (int page = 1; page <= 5 && !tag.isEmpty(); page++) {
         final Object o = Json.parse(fetch.get("https://api.github.com/repos/" + repo + "/releases?per_page=100&page=" + page,
           Map.of("Accept", "application/vnd.github+json")));
         if (!(o instanceof List)) break;
