@@ -55,7 +55,7 @@ public final class Helper {
   private Helper() { }
 
   /** This helper's version: vassal-base's, raised with each release that changes the helper. */
-  public static final String VERSION = "0.12.8";
+  public static final String VERSION = "0.12.9";
   static final int TICK_SECONDS = 20;
 
   private static Path folder;
@@ -562,8 +562,8 @@ public final class Helper {
 
   /**
    * The menu bar picture: the Vassal Plus icon, so the mark reads as Vassal's (Mark, 9 Dec 2026: the plain red count
-   * was "not obvious that it is a Vassal badge"); faded when nothing waits, bright with the count in white on a red
-   * pill on its right side when games wait, at the smallest size where the number still reads (Mark: "white on red,
+   * was "not obvious that it is a Vassal badge"); in full colour always (it also starts and finds Vassal), with the
+   * count in white on a red pill on its right side when games wait, at the smallest size where the number still reads (Mark: "white on red,
    * imposed on the right hand side at the minimum size where the number is still readable"): 9 point bold in an
    * 11 point pill. Two digits and "99+" widen the picture rather than squeeze the number. Drawn at 1x and 2x for
    * Retina; the Mac menu bar is 22 points high.
@@ -604,9 +604,7 @@ public final class Helper {
     final BufferedImage logo = Icon.vassalPlus(scale);
     final int ls = 22 * scale, off = 0;   // the menu bar's full height (Mark, 9 Dec 2026: "slightly larger")
     if (logo != null) {
-      if (t == null) g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.55f));
-      g.drawImage(logo, off, off, ls, ls, null);
-      g.setComposite(java.awt.AlphaComposite.SrcOver);
+      g.drawImage(logo, off, off, ls, ls, null);   // always in full colour (Mark, 11 Dec 2026: no need to fade it now)
     } else {
       g.setColor(new Color(128, 128, 128));
       g.setStroke(new java.awt.BasicStroke(2f * scale));

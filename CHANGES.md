@@ -2,6 +2,11 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.12.9: the mark in full colour always
+- `vbase.pending`: the helper's menu bar mark is no longer faded when no games wait (it also starts and finds Vassal);
+  the red pill still gives the count. Helper version 0.12.9.
+- **Both cores:** nothing required.
+
 ## v0.12.8: Bring to front for a running Vassal
 - `vbase.pending`: on a Mac, a running Vassal's menu item has "Bring to front", which brings its Module Manager forward
   (or, when that is not in the Dock, one of its games), by process id through AppKit and, for the Module Manager, by
