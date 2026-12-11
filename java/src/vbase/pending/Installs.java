@@ -40,6 +40,8 @@ public final class Installs {
     public final List<Long> games = new ArrayList<>();
     /** On a Mac, whether every one of its games is also not a Dock app (restored by macOS with nothing to see). */
     public boolean gamesNoDock;
+    /** The process to bring to the front for "Bring to front": its Module Manager in the Dock, else a game in the Dock. */
+    public long frontPid;
     /**
      * Whether its running Module Manager has no visible presence: on a Mac, not in the Dock as a shown app (Mark, 11
      * Dec 2026: one reopened after a restart ran with "no app open" as far as he could see). False where unknown.
@@ -313,6 +315,9 @@ public final class Installs {
       boolean anyGameDocked = false;
       for (Long pid : c.games) if ("Foreground".equals(typeOfPid.get(pid))) anyGameDocked = true;
       c.gamesNoDock = !c.games.isEmpty() && !anyGameDocked;
+      c.frontPid = 0;
+      for (Long pid : c.managers) if (c.frontPid == 0 && "Foreground".equals(typeOfPid.get(pid))) c.frontPid = pid;
+      for (Long pid : c.games) if (c.frontPid == 0 && "Foreground".equals(typeOfPid.get(pid))) c.frontPid = pid;
     }
   }
 
@@ -332,6 +337,42 @@ public final class Installs {
       }
     }
     return n;
+  }
+
+  /**
+   * Brings a running copy's windows to the front (Mark, 11 Dec 2026: "ability to bring that program to the foreground
+   * could be useful"). On a Mac, asks AppKit to activate that process with all its windows; needs no permission.
+   * False when there is nothing in the Dock to bring forward, or it could not be asked.
+   */
+  static boolean front(Copy c) {
+    if (c.frontPid <= 0 || !Install.os().equals("mac")) return false;
+    try {
+      final Process p = new ProcessBuilder(frontCommand(c.frontPid)).redirectErrorStream(true).start();
+      p.getInputStream().readNBytes(1 << 16);
+      if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+        p.destroy();
+        return false;
+      }
+      boolean ok = p.exitValue() == 0;
+      // its Module Manager: Launch Services as well, by that copy's app, which goes to the running one (tried on macOS 26:
+      // no second Vassal started)
+      if (c.managers.contains(c.frontPid) && c.start.toString().endsWith(".app")) {
+        final Process o = new ProcessBuilder("/usr/bin/open", "-a", c.start.toString()).redirectErrorStream(true).start();
+        o.getInputStream().readNBytes(1 << 16);
+        if (o.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) ok |= o.exitValue() == 0;
+        else o.destroy();
+      }
+      return ok;
+    } catch (IOException | InterruptedException | RuntimeException x) {
+      return false;
+    }
+  }
+
+  /** The command that activates process pid on a Mac. */
+  static List<String> frontCommand(long pid) {
+    return java.util.Arrays.asList("/usr/bin/osascript", "-l", "JavaScript", "-e",
+      "ObjC.import('AppKit'); const a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(" + pid
+        + "); if (!a || a.isNil()) { throw new Error('gone'); } a.unhide; a.activateWithOptions(3);");
   }
 
   /** Starts that copy's Module Manager. */
