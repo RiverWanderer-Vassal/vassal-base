@@ -36,11 +36,17 @@ public final class Installs {
     public final List<Long> managers = new ArrayList<>();
     /** Whether a game (a Player) of this copy is open. */
     public boolean playing;
+    /** The process ids of its games, modules or editors (Players, Editors). */
+    public final List<Long> games = new ArrayList<>();
+    /** On a Mac, whether every one of its games is also not a Dock app (restored by macOS with nothing to see). */
+    public boolean gamesNoDock;
     /**
      * Whether its running Module Manager has no visible presence: on a Mac, not in the Dock as a shown app (Mark, 11
      * Dec 2026: one reopened after a restart ran with "no app open" as far as he could see). False where unknown.
      */
     public boolean hidden;
+    /** On a Mac, whether its Module Manager is not a Dock app at all (an app hidden with Command-H still is one). */
+    public boolean noDock;
 
     Copy(Path start, String version, String name) {
       this.start = start;
@@ -188,9 +194,10 @@ public final class Installs {
         if (launcher || manager) {
           c.running = true;
           if (p.length > 2) c.managers.add(Long.valueOf(p[2]));
-        } else if (line.contains("VASSAL.launch.Player") && (within(cmd, root) || line.contains(root + "/")
+        } else if ((line.contains("VASSAL.launch.Player") || line.contains("VASSAL.launch.Editor")) && (within(cmd, root) || line.contains(root + "/")
           || line.contains(root + java.io.File.separator))) {
           c.playing = true;
+          if (p.length > 2) c.games.add(Long.valueOf(p[2]));
         }
       }
     }
@@ -293,12 +300,19 @@ public final class Installs {
     while (vm.find()) shown.add(vm.group(1));
     for (Copy c : copies) {
       if (!c.running || c.managers.isEmpty()) continue;
-      boolean seen = false;
+      boolean seen = false, docked = false;
       for (Long pid : c.managers) {
         final String a = asnOfPid.get(pid);
-        if (a != null && "Foreground".equals(typeOfPid.get(pid)) && shown.contains(a)) seen = true;
+        if (a != null && "Foreground".equals(typeOfPid.get(pid))) {
+          docked = true;
+          if (shown.contains(a)) seen = true;
+        }
       }
       c.hidden = !seen;
+      c.noDock = !docked;
+      boolean anyGameDocked = false;
+      for (Long pid : c.games) if ("Foreground".equals(typeOfPid.get(pid))) anyGameDocked = true;
+      c.gamesNoDock = !c.games.isEmpty() && !anyGameDocked;
     }
   }
 
@@ -310,7 +324,9 @@ public final class Installs {
     int n = 0;
     for (Long pid : c.managers) {
       final java.util.Optional<ProcessHandle> ph = ProcessHandle.of(pid);
-      if (ph.isPresent() && ph.get().info().commandLine().orElse("").contains("VASSAL.launch.ModuleManager")
+      final String cl = ph.isPresent() ? ph.get().info().commandLine().orElse("") : "";
+      if (ph.isPresent() && (cl.contains("VASSAL.launch.ModuleManager") || cl.contains("VASSAL.launch.Player")
+        || cl.contains("VASSAL.launch.Editor"))
         || ph.isPresent() && ph.get().info().command().orElse("").endsWith("/Contents/MacOS/VASSAL")) {
         if (ph.get().destroy()) n++;
       }

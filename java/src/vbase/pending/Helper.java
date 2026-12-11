@@ -55,7 +55,7 @@ public final class Helper {
   private Helper() { }
 
   /** This helper's version: vassal-base's, raised with each release that changes the helper. */
-  public static final String VERSION = "0.12.6";
+  public static final String VERSION = "0.12.7";
   static final int TICK_SECONDS = 20;
 
   private static Path folder;
@@ -136,6 +136,7 @@ public final class Helper {
       final List<String> problems = new ArrayList<>();
       collector.problems.forEach((k, v) -> problems.add((k.isEmpty() ? "" : k + ": ") + v));
       final List<Installs.Copy> copies = Installs.find();
+      closeStranded(copies, now);
       final List<Updates.Update> ups = updates.find(now, snap.checkUpdates,
         installedRelease(copies), snap);
       final List<Collector.Recent> recent = collector.recent(8);
@@ -183,7 +184,7 @@ public final class Helper {
       final StringBuilder b = new StringBuilder();
       for (Collector.Item i : items) b.append(i).append('|').append(i.entry.label()).append('|').append(age(now - i.entry.since)).append(';');
       b.append(problems).append(updates).append(recent).append(copies).append(settings.folders.keySet())
-        .append(settings.notify).append(settings.checkUpdates);
+        .append(settings.notify).append(settings.checkUpdates).append(closedNote);
       return b.toString();
     }
   }
@@ -217,6 +218,11 @@ public final class Helper {
     final MenuItem head = new MenuItem(summary(n, v.updates.size()));
     head.setEnabled(false);
     menu.add(head);
+    if (closedNote != null) {
+      final MenuItem note = new MenuItem(closedNote);
+      note.setEnabled(false);
+      menu.add(note);
+    }
     // the waiting games
     if (n > 0) menu.addSeparator();
     final long t = System.currentTimeMillis();
@@ -402,6 +408,51 @@ public final class Helper {
       if (m.find()) return m.group(1);
     }
     return "";
+  }
+
+  /** When each stranded Module Manager (by process id) was first seen stranded, and on how many looks since. */
+  private static final java.util.Map<Long, long[]> stranded = new java.util.HashMap<>();
+  /** The menu's note after the helper closed one, e.g. "Closed a hidden Vassal 3.8.4 (Vassal 2) at 13:10". */
+  private static volatile String closedNote;
+  /** How long a Module Manager must stay stranded, on at least three looks, before the helper closes it. */
+  static final long STRANDED_MS = 60_000L;
+  /** What closes one (tests put a stand-in here). */
+  static java.util.function.ToIntFunction<Installs.Copy> quitter = Installs::quit;
+
+  /**
+   * Closes a Vassal left running with nothing to show for it (Mark, 11 Dec 2026: "can't you just remove the process in
+   * this situation?"): on a Mac, a Module Manager that is not a Dock app at all, and whose games (if any) are not Dock
+   * apps either, seen so for a minute and on three looks or more; its unseen games are closed with it. Never one in the
+   * Dock (even hidden with Command-H) or with a game the player can see; those keep the menu's "Quit this Vassal".
+   */
+  static List<Long> closeStranded(List<Installs.Copy> copies, long now) {
+    final List<Long> closed = new ArrayList<>();
+    final Set<Long> still = new HashSet<>();
+    for (Installs.Copy c : copies) {
+      // its games count only if the player can see one: macOS can restore a crashed Vassal's game with nothing shown
+      // (Mark, 11 Dec 2026), and such a game is closed with it
+      if (!c.running || !c.noDock || c.playing && !c.gamesNoDock || c.managers.isEmpty()) continue;
+      for (Long pid : c.managers) {
+        still.add(pid);
+        final long[] seen = stranded.computeIfAbsent(pid, k -> new long[] {now, 0});
+        seen[1]++;
+        if (now - seen[0] >= STRANDED_MS && seen[1] >= 3) {
+          final Installs.Copy one = new Installs.Copy(c.start, c.version, c.name);
+          one.managers.add(pid);
+          one.managers.addAll(c.games);   // only games no one can see reach here
+          if (quitter.applyAsInt(one) > 0) {
+            closed.add(pid);
+            closedNote = "Closed a hidden " + c.label() + " at "
+              + java.time.LocalTime.now().withSecond(0).withNano(0);
+            log("closed a hidden " + c.label() + " (process " + pid + "): no Dock app, no game open, for "
+              + (now - seen[0]) / 1000 + " s");
+          }
+          still.remove(pid);
+        }
+      }
+    }
+    stranded.keySet().retainAll(still);
+    return closed;
   }
 
   /** An item that starts a copy's Module Manager; greyed out while that copy runs (Mark, 9 Dec 2026). */

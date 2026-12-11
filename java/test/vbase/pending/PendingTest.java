@@ -360,6 +360,36 @@ public final class PendingTest {
     v384.hidden = false;
     Installs.markHidden(macs4, "", "");
     expect("unknown marks nothing", v384.hidden, false);
+    // a stranded Module Manager (no Dock app, no game) is closed after a minute and three looks; never with a game open
+    final List<Long> quitPids = new ArrayList<>();
+    Helper.quitter = c -> { quitPids.addAll(c.managers); return c.managers.size(); };
+    final List<Installs.Copy> st1 = Installs.find(Arrays.asList(apps), "mac");
+    Installs.markRunning(st1, Arrays.<String[]>asList(new String[] {"Contents/MacOS/jre/bin/java",
+      "java -Duser.dir=" + a384 + "/Contents/MacOS/../.. -classpath Contents/Resources/Java/Vengine.jar VASSAL.launch.ModuleManager", "777"}), "mac");
+    Installs.markHidden(st1, "  1) \"Finder\" ASN:0x0-0x1: \n    pid = 5 type=\"Foreground\"\n", "[ ASN:0x0-0x1-\"Finder\": ]");
+    expect("stranded: no Dock app", st1.get(1).noDock + " " + st1.get(1).hidden, "true true");
+    Helper.closeStranded(st1, 0);
+    Helper.closeStranded(st1, 30_000);
+    expect("not closed before a minute", quitPids, "[]");
+    Helper.closeStranded(st1, 61_000);
+    expect("closed after a minute and three looks", quitPids, "[777]");
+    quitPids.clear();
+    st1.get(1).playing = true;
+    st1.get(1).games.add(888L);
+    st1.get(1).gamesNoDock = false;
+    for (long t = 0; t <= 300_000; t += 20_000) Helper.closeStranded(st1, 100_000_000L + t);
+    expect("never with a game the player can see", quitPids, "[]");
+    st1.get(1).gamesNoDock = true;
+    for (long t = 0; t <= 80_000; t += 20_000) Helper.closeStranded(st1, 150_000_000L + t);
+    expect("a game restored with nothing to see is closed with it", quitPids, "[777, 888]");
+    quitPids.clear();
+    st1.get(1).playing = false;
+    st1.get(1).games.clear();
+    Installs.markHidden(st1, lsList.replace("31374", "777"), "[ ASN:0x1-0x1-\"Finder\": ]");
+    expect("hidden with Command-H: in the Dock, not stranded", st1.get(1).noDock + " " + st1.get(1).hidden, "false true");
+    for (long t = 0; t <= 300_000; t += 20_000) Helper.closeStranded(st1, 200_000_000L + t);
+    expect("never one in the Dock", quitPids, "[]");
+    Helper.quitter = Installs::quit;
 
     // the helper's bits
     expect("versions by number", Install.compare("0.10.0", "0.9.9") > 0, true);

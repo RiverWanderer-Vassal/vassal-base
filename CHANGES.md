@@ -2,6 +2,14 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.12.7: the helper closes a stranded Vassal itself
+- `vbase.pending`: on a Mac, a Module Manager that is not a Dock app at all, and whose games (if any) are not Dock apps
+  either, for a minute and three looks, is closed by the helper with those unseen games, logged, and noted in the menu
+  ("Closed a hidden Vassal ..."). One in the Dock (even hidden with Command-H) or with a game the player can see is
+  never closed; it keeps "Quit this Vassal".
+  Helper version 0.12.7.
+- **Both cores:** nothing required.
+
 ## v0.12.6: a hidden Vassal is said to be hidden
 - `vbase.pending`: on a Mac, a running Module Manager that isn't a shown Dock app (macOS's `lsappinfo`) is listed as
   "running in the background, no window", with "Quit this Vassal" beside it. Helper version 0.12.6.
