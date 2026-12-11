@@ -2,6 +2,12 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.12.4: no false "(running)" for Vassal
+- `vbase.pending`: the running check never counts the helper itself (or any pending-moves helper), and outside
+  Windows never counts a process whose command line the system hides, so a Vassal whose Java runs the helper no longer
+  shows "(running)" after a restart. A copy's own name reads "Vassal", not "VASSAL", in the menu. Helper version 0.12.4.
+- **Both cores:** nothing required.
+
 ## v0.12.3: update answers kept by an older helper are asked again
 - `vbase.pending`: each kept update answer names the helper version that got it; a new helper asks again at once
   rather than trusting an older one's answer (an older helper's "answer too long" held back the Vassal notice).
