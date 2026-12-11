@@ -2,6 +2,11 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.12.6: a hidden Vassal is said to be hidden
+- `vbase.pending`: on a Mac, a running Module Manager that isn't a shown Dock app (macOS's `lsappinfo`) is listed as
+  "running in the background, no window", with "Quit this Vassal" beside it. Helper version 0.12.6.
+- **Both cores:** nothing required.
+
 ## v0.12.5: quit a running Vassal from the pending-moves menu
 - `vbase.pending`: a running copy's item is a submenu with "Quit this Vassal", which ends its Module Manager as a
   normal quit would; one left running with no window after a crash can't otherwise be found. Helper version 0.12.5.

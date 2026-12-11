@@ -348,6 +348,18 @@ public final class PendingTest {
       new String[] {"/x/dock/Here I Stand/Here I Stand", "x -Duser.dir=" + a384 + "/Contents/MacOS/../.. -cp Contents/Resources/Java/Vengine.jar VASSAL.launch.Player --load -- /x/HereIStand.vmod", "40376"}), "mac");
     final Installs.Copy v384 = macs4.get(1);
     expect("Module Manager kept for Quit, game open", v384.running + " " + v384.managers + " " + v384.playing, "true [31374] true");
+    // hidden or shown: lsappinfo as macOS 26 prints it (iMac, 11 Dec 2026)
+    final String lsList = "  1) \"VASSAL\" ASN:0x0-0x3d36d33: \n    bundleID=\"net.java.openjdk.java\"\n    pid = 31374 type=\"Foreground\" flavor=3\n"
+      + "  2) \"Vassal pending moves\" ASN:0x0-0x3ffdffa: \n    pid = 86948 type=\"UIElement\" flavor=3\n";
+    Installs.markHidden(macs4, lsList, "[ ASN:0x0-0x3d36d33-\"VASSAL\": ]");
+    expect("a Module Manager in the Dock and shown is not hidden", v384.hidden, false);
+    Installs.markHidden(macs4, lsList, "[ ASN:0x0-0x1-\"Finder\": ]");
+    expect("one not in the visible list is hidden", v384.hidden, true);
+    Installs.markHidden(macs4, "  1) \"Finder\" ASN:0x0-0x1: \n    pid = 5 type=\"Foreground\"\n", "[ ASN:0x0-0x1-\"Finder\": ]");
+    expect("one the Dock doesn't know is hidden", v384 + "", "Vassal 3.8.4 (running, no window)");
+    v384.hidden = false;
+    Installs.markHidden(macs4, "", "");
+    expect("unknown marks nothing", v384.hidden, false);
 
     // the helper's bits
     expect("versions by number", Install.compare("0.10.0", "0.9.9") > 0, true);
