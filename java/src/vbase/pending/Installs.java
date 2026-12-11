@@ -32,6 +32,10 @@ public final class Installs {
     public final boolean dev;
     /** Whether its Module Manager is running now (the helper greys out its "Open" item; Mark, 9 Dec 2026). */
     public boolean running;
+    /** The process ids of its running Module Manager (where known), for the helper's "Quit this Vassal". */
+    public final List<Long> managers = new ArrayList<>();
+    /** Whether a game (a Player) of this copy is open. */
+    public boolean playing;
 
     Copy(Path start, String version, String name) {
       this.start = start;
@@ -139,7 +143,7 @@ public final class Installs {
       ProcessHandle.allProcesses().forEach(ph -> {
         if (ph.pid() == me || !ph.isAlive()) return;   // the helper runs a Vassal's Java too: never count itself
         final ProcessHandle.Info i = ph.info();
-        out.add(new String[] {i.command().orElse(""), i.commandLine().orElse("")});
+        out.add(new String[] {i.command().orElse(""), i.commandLine().orElse(""), String.valueOf(ph.pid())});
       });
     } catch (RuntimeException x) {
       // not allowed: nothing is shown as running
@@ -173,7 +177,10 @@ public final class Installs {
             || line.contains(root + "/"));
         if (launcher || manager) {
           c.running = true;
-          break;
+          if (p.length > 2) c.managers.add(Long.valueOf(p[2]));
+        } else if (line.contains("VASSAL.launch.Player") && (within(cmd, root) || line.contains(root + "/")
+          || line.contains(root + java.io.File.separator))) {
+          c.playing = true;
         }
       }
     }
@@ -233,6 +240,22 @@ public final class Installs {
   static String versionFromName(String n) {
     final Matcher m = Pattern.compile("(\\d+(?:\\.\\d+)+)").matcher(n);
     return m.find() ? m.group(1) : "";
+  }
+
+  /**
+   * Quits a copy's Module Manager, one left running with no window (Mark, 11 Dec 2026: after a crash a windowless
+   * Module Manager kept "(running)" on and could not be found in the Dock). Asks it to end as a normal quit would.
+   */
+  static int quit(Copy c) {
+    int n = 0;
+    for (Long pid : c.managers) {
+      final java.util.Optional<ProcessHandle> ph = ProcessHandle.of(pid);
+      if (ph.isPresent() && ph.get().info().commandLine().orElse("").contains("VASSAL.launch.ModuleManager")
+        || ph.isPresent() && ph.get().info().command().orElse("").endsWith("/Contents/MacOS/VASSAL")) {
+        if (ph.get().destroy()) n++;
+      }
+    }
+    return n;
   }
 
   /** Starts that copy's Module Manager. */

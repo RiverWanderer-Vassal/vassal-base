@@ -325,6 +325,7 @@ public final class PendingTest {
         + "/Contents/MacOS/../.. -Xdock:name=VASSAL -classpath Contents/Resources/Java/Vengine.jar VASSAL.launch.ModuleManager"},
       new String[] {"/bin/bash", "/bin/bash " + a3730 + "/Contents/MacOS/VASSAL.sh"},
       new String[] {a384 + "/Contents/MacOS/jre/bin/java", a384 + "/Contents/MacOS/jre/bin/java -Xmx64m -jar /x/vassal-pending-helper.jar"}));
+    expect("its Module Manager's process is kept for Quit", macs2.get(3).managers.size() + " " + macs2.get(3).playing, "0 false");
     expect("running Module Manager as macOS reports it", macs2,
       "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4, Vassal 3.8.4 (Vassal BigMac) [dev], Vassal 3.7.30 (running)]");
     expect("running Module Manager marked", macs, "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4 (running), Vassal 3.8.4 (Vassal BigMac) [dev], Vassal 3.7.30]");
@@ -340,6 +341,13 @@ public final class PendingTest {
       new String[] {a384 + "/Contents/MacOS/jre/bin/java", a384 + "/Contents/MacOS/jre/bin/java -Xmx64m -jar /x/vassal-pending-helper-0.12.4.jar VASSAL.launch.ModuleManager"}), "mac");
     expect("the helper and hidden command lines are not a running Vassal on a Mac", macs3.toString().contains("running"), false);
     expect("Vassal, not VASSAL, in a copy's name", macs3.get(2).label(), "Vassal 3.8.4 (Vassal BigMac)");
+    // a Module Manager's process id is kept so the menu can quit it; an open game of the same copy holds that back
+    final List<Installs.Copy> macs4 = Installs.find(Arrays.asList(apps), "mac");
+    Installs.markRunning(macs4, Arrays.asList(
+      new String[] {"Contents/MacOS/jre/bin/java", "java -Duser.dir=" + a384 + "/Contents/MacOS/../.. -classpath Contents/Resources/Java/Vengine.jar VASSAL.launch.ModuleManager", "31374"},
+      new String[] {"/x/dock/Here I Stand/Here I Stand", "x -Duser.dir=" + a384 + "/Contents/MacOS/../.. -cp Contents/Resources/Java/Vengine.jar VASSAL.launch.Player --load -- /x/HereIStand.vmod", "40376"}), "mac");
+    final Installs.Copy v384 = macs4.get(1);
+    expect("Module Manager kept for Quit, game open", v384.running + " " + v384.managers + " " + v384.playing, "true [31374] true");
 
     // the helper's bits
     expect("versions by number", Install.compare("0.10.0", "0.9.9") > 0, true);
