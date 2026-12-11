@@ -55,7 +55,7 @@ public final class Helper {
   private Helper() { }
 
   /** This helper's version: vassal-base's, raised with each release that changes the helper. */
-  public static final String VERSION = "0.12.5";
+  public static final String VERSION = "0.12.6";
   static final int TICK_SECONDS = 20;
 
   private static Path folder;
@@ -408,7 +408,8 @@ public final class Helper {
   private static MenuItem openItem(String prefix, Installs.Copy c) {
     if (c.running && !c.managers.isEmpty()) {
       // running: a submenu that can quit it, since one left after a crash may have no window (Mark, 11 Dec 2026)
-      final java.awt.Menu m = new java.awt.Menu(prefix + c.label() + "  (running)");
+      final java.awt.Menu m = new java.awt.Menu(prefix + c.label()
+        + (c.hidden ? "  (running in the background, no window)" : "  (running)"));
       final MenuItem q = new MenuItem("Quit this Vassal");
       q.addActionListener(e -> {
         log("quit " + c.label() + " from the menu: " + Installs.quit(c) + " process(es)");

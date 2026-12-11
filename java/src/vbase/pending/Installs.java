@@ -36,6 +36,11 @@ public final class Installs {
     public final List<Long> managers = new ArrayList<>();
     /** Whether a game (a Player) of this copy is open. */
     public boolean playing;
+    /**
+     * Whether its running Module Manager has no visible presence: on a Mac, not in the Dock as a shown app (Mark, 11
+     * Dec 2026: one reopened after a restart ran with "no app open" as far as he could see). False where unknown.
+     */
+    public boolean hidden;
 
     Copy(Path start, String version, String name) {
       this.start = start;
@@ -58,7 +63,9 @@ public final class Installs {
         ? start : start.getParent();
     }
 
-    @Override public String toString() { return label() + (dev ? " [dev]" : "") + (running ? " (running)" : ""); }
+    @Override public String toString() {
+      return label() + (dev ? " [dev]" : "") + (running ? hidden ? " (running, no window)" : " (running)" : "");
+    }
   }
 
   /**
@@ -132,6 +139,9 @@ public final class Installs {
     }
     final List<Copy> out = find(roots, os);
     markRunning(out, processes());
+    if (os.equals("mac") && out.stream().anyMatch(c -> c.running && !c.managers.isEmpty())) {
+      markHidden(out, lsappinfo("list"), lsappinfo("visibleProcessList"));
+    }
     return out;
   }
 
@@ -240,6 +250,56 @@ public final class Installs {
   static String versionFromName(String n) {
     final Matcher m = Pattern.compile("(\\d+(?:\\.\\d+)+)").matcher(n);
     return m.find() ? m.group(1) : "";
+  }
+
+  /** The output of macOS's lsappinfo (the apps the Dock and the window server know), or "" when it cannot be run. */
+  static String lsappinfo(String what) {
+    try {
+      final Process p = new ProcessBuilder("/usr/bin/lsappinfo", what).redirectErrorStream(true).start();
+      final byte[] b = p.getInputStream().readNBytes(1 << 20);
+      if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) {
+        p.destroy();
+        return "";
+      }
+      return new String(b, StandardCharsets.UTF_8);
+    } catch (IOException | InterruptedException | RuntimeException x) {
+      return "";
+    }
+  }
+
+  /**
+   * Marks running copies whose Module Manager the player cannot see: not a Dock app ("Foreground") in lsappinfo's list,
+   * or one that is not in its visible list. Unknown (either output empty) marks nothing.
+   */
+  static void markHidden(List<Copy> copies, String list, String visible) {
+    if (list.isEmpty() || visible.isEmpty()) return;
+    final java.util.Map<Long, String> asnOfPid = new java.util.HashMap<>();
+    final java.util.Map<Long, String> typeOfPid = new java.util.HashMap<>();
+    String asn = null;
+    final Pattern asnP = Pattern.compile("ASN:(0x[0-9a-fA-F]+-0x[0-9a-fA-F]+)");
+    final Pattern pidP = Pattern.compile("pid = (\\d+) type=\"([A-Za-z]+)\"");
+    for (String line : list.split("\\R")) {
+      final Matcher pm = pidP.matcher(line);
+      if (pm.find() && asn != null) {
+        asnOfPid.put(Long.valueOf(pm.group(1)), asn);
+        typeOfPid.put(Long.valueOf(pm.group(1)), pm.group(2));
+        continue;
+      }
+      final Matcher am = asnP.matcher(line);
+      if (am.find() && line.trim().matches("^(\\d+\\) )?\".*")) asn = am.group(1);
+    }
+    final java.util.Set<String> shown = new java.util.HashSet<>();
+    final Matcher vm = asnP.matcher(visible);
+    while (vm.find()) shown.add(vm.group(1));
+    for (Copy c : copies) {
+      if (!c.running || c.managers.isEmpty()) continue;
+      boolean seen = false;
+      for (Long pid : c.managers) {
+        final String a = asnOfPid.get(pid);
+        if (a != null && "Foreground".equals(typeOfPid.get(pid)) && shown.contains(a)) seen = true;
+      }
+      c.hidden = !seen;
+    }
   }
 
   /**
