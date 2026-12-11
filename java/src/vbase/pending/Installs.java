@@ -44,7 +44,8 @@ public final class Installs {
     public String label() {
       final String v = "Vassal" + (version.isEmpty() ? "" : " " + version);
       final String plain = name.replaceAll("(?i)^vassal[ -]*", "").trim();
-      return plain.isEmpty() || plain.equals(version) ? v : v + " (" + name + ")";
+      // the copy's own name, with "VASSAL" written "Vassal" (project rule), e.g. "Vassal 3.8.4 (Vassal 2)"
+      return plain.isEmpty() || plain.equals(version) ? v : v + " (" + name.replaceAll("(?i)\\bvassal\\b", "Vassal") + ")";
     }
 
     /** The folder it lives in: the .app on a Mac, the install folder elsewhere. */
@@ -134,7 +135,9 @@ public final class Installs {
   static List<String[]> processes() {
     final List<String[]> out = new ArrayList<>();
     try {
+      final long me = ProcessHandle.current().pid();
       ProcessHandle.allProcesses().forEach(ph -> {
+        if (ph.pid() == me || !ph.isAlive()) return;   // the helper runs a Vassal's Java too: never count itself
         final ProcessHandle.Info i = ph.info();
         out.add(new String[] {i.command().orElse(""), i.commandLine().orElse("")});
       });
@@ -151,11 +154,18 @@ public final class Installs {
    * Players run only while its Module Manager does.
    */
   static void markRunning(List<Copy> copies, List<String[]> procs) {
+    markRunning(copies, procs, Install.os());
+  }
+
+  static void markRunning(List<Copy> copies, List<String[]> procs, String os) {
     for (Copy c : copies) {
       final String root = c.root().toString();
       for (String[] p : procs) {
         final String cmd = p[0];
         final String line = p[1];
+        if (line.contains(Install.JAR_PREFIX)) continue;   // a pending-moves helper, this one or another
+        // only Windows hides command lines; elsewhere a process without one is not taken for a Module Manager
+        if (line.isEmpty() && !os.equals("win")) continue;
         // a jpackage-built app (Contents/app, Contents/runtime) runs the Module Manager inside its own launcher
         final boolean launcher = within(cmd, root) && cmd.endsWith("/Contents/MacOS/VASSAL");
         final boolean manager = line.isEmpty() ? within(cmd, root) && cmd.toLowerCase().contains("java")
