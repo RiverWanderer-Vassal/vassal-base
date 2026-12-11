@@ -55,7 +55,7 @@ public final class Helper {
   private Helper() { }
 
   /** This helper's version: vassal-base's, raised with each release that changes the helper. */
-  public static final String VERSION = "0.12.4";
+  public static final String VERSION = "0.12.5";
   static final int TICK_SECONDS = 20;
 
   private static Path folder;
@@ -406,6 +406,17 @@ public final class Helper {
 
   /** An item that starts a copy's Module Manager; greyed out while that copy runs (Mark, 9 Dec 2026). */
   private static MenuItem openItem(String prefix, Installs.Copy c) {
+    if (c.running && !c.managers.isEmpty()) {
+      // running: a submenu that can quit it, since one left after a crash may have no window (Mark, 11 Dec 2026)
+      final java.awt.Menu m = new java.awt.Menu(prefix + c.label() + "  (running)");
+      final MenuItem q = new MenuItem("Quit this Vassal");
+      q.addActionListener(e -> {
+        log("quit " + c.label() + " from the menu: " + Installs.quit(c) + " process(es)");
+        if (ticker != null) ticker.schedule(() -> tick(heldLock), 3, TimeUnit.SECONDS);
+      });
+      m.add(q);
+      return m;
+    }
     final MenuItem mi = new MenuItem(prefix + c.label() + (c.running ? "  (running)" : ""));
     mi.setEnabled(!c.running);
     mi.addActionListener(e -> startVassal(c));

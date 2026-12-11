@@ -2,6 +2,11 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.12.5: quit a running Vassal from the pending-moves menu
+- `vbase.pending`: a running copy's item is a submenu with "Quit this Vassal", which ends its Module Manager as a
+  normal quit would; one left running with no window after a crash can't otherwise be found. Helper version 0.12.5.
+- **Both cores:** nothing required.
+
 ## v0.12.4: no false "(running)" for Vassal
 - `vbase.pending`: the running check never counts the helper itself (or any pending-moves helper), and outside
   Windows never counts a process whose command line the system hides, so a Vassal whose Java runs the helper no longer
