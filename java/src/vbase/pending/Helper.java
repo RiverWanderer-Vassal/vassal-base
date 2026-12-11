@@ -55,7 +55,7 @@ public final class Helper {
   private Helper() { }
 
   /** This helper's version: vassal-base's, raised with each release that changes the helper. */
-  public static final String VERSION = "0.12.7";
+  public static final String VERSION = "0.12.8";
   static final int TICK_SECONDS = 20;
 
   private static Path folder;
@@ -461,7 +461,15 @@ public final class Helper {
       // running: a submenu that can quit it, since one left after a crash may have no window (Mark, 11 Dec 2026)
       final java.awt.Menu m = new java.awt.Menu(prefix + c.label()
         + (c.hidden ? "  (running in the background, no window)" : "  (running)"));
-      final MenuItem q = new MenuItem("Quit this Vassal");
+      if (c.frontPid > 0) {
+        final MenuItem f = new MenuItem("Bring to front");
+        f.addActionListener(e -> {
+          if (!Installs.front(c)) log("could not bring " + c.label() + " to the front");
+        });
+        m.add(f);
+        m.addSeparator();
+      }
+      final MenuItem q = new MenuItem(c.frontPid > 0 ? "Quit this Vassal (if it is stuck)" : "Quit this Vassal");
       q.addActionListener(e -> {
         log("quit " + c.label() + " from the menu: " + Installs.quit(c) + " process(es)");
         if (ticker != null) ticker.schedule(() -> tick(heldLock), 3, TimeUnit.SECONDS);

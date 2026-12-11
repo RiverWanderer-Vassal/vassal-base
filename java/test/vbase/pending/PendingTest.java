@@ -355,8 +355,17 @@ public final class PendingTest {
     expect("a Module Manager in the Dock and shown is not hidden", v384.hidden, false);
     Installs.markHidden(macs4, lsList, "[ ASN:0x0-0x1-\"Finder\": ]");
     expect("one not in the visible list is hidden", v384.hidden, true);
+    expect("bring to front: its Module Manager in the Dock", v384.frontPid, 31374L);
+    expect("bring to front asks AppKit for that process", String.join(" ", Installs.frontCommand(31374)).contains(
+      "runningApplicationWithProcessIdentifier(31374)"), true);
     Installs.markHidden(macs4, "  1) \"Finder\" ASN:0x0-0x1: \n    pid = 5 type=\"Foreground\"\n", "[ ASN:0x0-0x1-\"Finder\": ]");
     expect("one the Dock doesn't know is hidden", v384 + "", "Vassal 3.8.4 (running, no window)");
+    expect("nothing in the Dock: nothing to bring to the front", v384.frontPid, 0L);
+    v384.games.add(40376L);
+    Installs.markHidden(macs4, "  1) \"Here I Stand\" ASN:0x0-0x9: \n    pid = 40376 type=\"Foreground\"\n",
+      "[ ASN:0x0-0x9-\"Here I Stand\": ]");
+    expect("a game in the Dock is brought forward when its Module Manager is not", v384.frontPid, 40376L);
+    v384.games.clear();
     v384.hidden = false;
     Installs.markHidden(macs4, "", "");
     expect("unknown marks nothing", v384.hidden, false);

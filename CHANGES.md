@@ -2,6 +2,13 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.12.8: Bring to front for a running Vassal
+- `vbase.pending`: on a Mac, a running Vassal's menu item has "Bring to front", which brings its Module Manager forward
+  (or, when that is not in the Dock, one of its games), by process id through AppKit and, for the Module Manager, by
+  its app through Launch Services; no permission is asked. "Quit this Vassal (if it is stuck)" stays below it.
+  Helper version 0.12.8.
+- **Both cores:** nothing required.
+
 ## v0.12.7: the helper closes a stranded Vassal itself
 - `vbase.pending`: on a Mac, a Module Manager that is not a Dock app at all, and whose games (if any) are not Dock apps
   either, for a minute and three looks, is closed by the helper with those unseen games, logged, and noted in the menu
