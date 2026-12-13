@@ -2,6 +2,17 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.13.0: the badge asks the service while every module is closed
+- `TurnBased.badge`: signed in with Discord, the helper gets one read-only key per computer and asks the service for
+  every module's waiting turn-based games at once (source `turnbased`, `GET /players/waiting`): every five minutes
+  while the player has unfinished games, at the helper's start and from its **Refresh** item (v0.12.10), and when a module
+  starts or a move is made. Not signed in, the module reports the open game itself, as before. Needs fairplay-service
+  with `/players/waiting` (migration 0014); with an older service nothing changes.
+- `vbase.pending`: `Pending.refresh(source)` (the server is asked at the helper's next look, whatever its interval),
+  `Pending.serverWorks(source)`; a refused key (401 or 403) empties its list and gets no timed checks until a new key or
+  Refresh. Helper version 0.13.0.
+- **Both cores:** sync; nothing else.
+
 ## v0.12.10: Refresh, and servers asked at once on start
 - `vbase.pending`: the helper asks every game server as it starts and from its menu's new Refresh item, whatever the
   source's interval says. When a server's answer has `active: 0` (no unfinished games there) and nothing waiting, that

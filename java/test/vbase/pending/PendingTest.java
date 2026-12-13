@@ -116,6 +116,29 @@ public final class PendingTest {
     sc.collect(later + 63_000 + 3_730_000, true);
     sc.collect(later + 63_000 + 3_730_000 + 300_000, true);
     expect("unfinished games: asked every interval again", asked[0], 5);
+    // a module asks now (Pending.refresh: it started, a move was made), whatever the interval
+    final long t2 = later + 63_000 + 3_730_000 + 300_000;
+    sc.collect(t2 + 10_000, true);
+    expect("not due: not asked", asked[0], 5);
+    Pending.clock = () -> t2 + 20_000;
+    Pending.refresh("ccn");
+    sc.collect(t2 + 21_000, true);
+    expect("a module's refresh asks at once", asked[0], 6);
+    expect("the key works", Pending.serverWorks("ccn"), true);
+    // a refused key (signed out, replaced): an empty list, no timed checks, and the module gives a new key
+    final Collector.Fetch refuse = (u, h) -> { asked[0]++; throw new IOException("HTTP 401"); };
+    Files.setLastModifiedTime(Pending.file("ccn"), w0);   // the module wrote nothing since
+    final Collector kc = new Collector(pf, refuse);
+    kc.askAll = true;
+    expect("a refused key lists nothing", kc.collect(t2 + 30_000, true), "[]");
+    expect("and the module knows to give a new key", Pending.serverWorks("ccn"), false);
+    kc.collect(t2 + 30_000 + 3_600_000, true);
+    expect("a refused key gets no timed checks", asked[0], 7);
+    Pending.clock = () -> t2 + 3_700_000;
+    Pending.server("ccn", "CCN", "https://example.invalid/waiting", 300, Map.of("X-Player", "tok"));
+    new Collector(pf, fetch).collect(t2 + 3_700_001, true);
+    expect("a new key is asked at once", asked[0], 8);
+    expect("and works", Pending.serverWorks("ccn"), true);
 
     Pending.remove("ccn");
     Pending.clock = System::currentTimeMillis;

@@ -52,10 +52,12 @@ status shows "Turn-based · your move" when `DiscordStatus.Host.turnBased()` ret
 
 Pending-moves badge (`vbase.pending`, off by default): while the player has the badge on, the module calls
 `TurnBased.badge("examplegame", "Example Game")` (and `TurnBased.badge(null, null)` plus `Pending.remove("examplegame")`
-when they turn it off). Turn-based play then reports this module's games waiting on the player: all of them from the
-service's game list when they are signed in with Discord, otherwise just the game open here. It reports when a game
-opens, after each move either way and every five minutes; each game opens the service's turn-based page for it. The
-helper cannot ask the service itself while the module is closed yet (that needs a read-only player key on the service).
+when they turn it off). Signed in with Discord, the module gives the helper one read-only key per computer
+(`POST /players/waitkey`) for one shared source, `turnbased`: the helper asks `GET /players/waiting` for every module's
+games at once, every five minutes while the player has unfinished games (the answer's `active`; at 0 it waits), at its
+start and from its Refresh item; a module asks it to ask now (`Pending.refresh`) when it starts and after each move.
+Not signed in, or on a service without the list, the module reports the game open here under its own source. Built
+for the service's free plan: one request per player every five minutes at most, none while they have no games.
 
 ## Not yet
 Anticipated moves (answering ahead for the other side), the game list and invitations by player name (Discord

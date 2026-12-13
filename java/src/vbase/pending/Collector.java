@@ -256,7 +256,8 @@ public final class Collector {
     final long every = Math.max(60, Json.num(s, "every", 300)) * 1000L;
     final long tried = old == null ? 0 : Json.num(old, "tried", 0);
     final boolean clockBack = tried > now;
-    if (old != null && !askAll && !clockBack) {
+    final boolean asked = Json.num(s, "refresh", 0) > tried;   // a module asked for it (Pending.refresh): it started, a move
+    if (old != null && !askAll && !clockBack && !asked) {
       if (Boolean.TRUE.equals(old.get("idle"))) {
         if (written <= tried || now - tried < 60_000L) return old;
       } else if (now - tried < every) {
@@ -283,8 +284,16 @@ public final class Collector {
       // no unfinished games there: no timed checks until the module starts again or Refresh
       if (Json.num((Map<?, ?>) o, "active", -1) == 0 && l.isEmpty()) c.put("idle", true);
     } catch (IOException | RuntimeException x) {
-      // keep the last good answer, say why this one failed
-      if (old != null) {
+      final String why = String.valueOf(x.getMessage());
+      if (why.startsWith("HTTP 401") || why.startsWith("HTTP 403")) {
+        // the key no longer reads (signed out, or replaced): nothing waits from it, and no timed checks until the
+        // module gives a new key (Pending.serverWorks says so) or the player presses Refresh
+        c.put("checked", now);
+        c.put("waiting", new ArrayList<>());
+        c.put("idle", true);
+        c.put("refused", true);
+      } else if (old != null) {
+        // keep the last good answer, say why this one failed
         c.put("checked", Json.num(old, "checked", 0));
         c.put("waiting", Json.list(old, "waiting"));
       }

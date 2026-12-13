@@ -91,16 +91,16 @@ public final class RoomTest {
     System.setProperty("vbase.identityDir", Files.createTempDirectory("vbase-id3").toString());
     final String oldUrl = vbase.fair.DiceService.url;
     vbase.fair.DiceService.url = "http://127.0.0.1:9";
-    tb.badgeNow();
+    tb.badgeNow(true);
     expect("badge off: no file", Files.exists(vbase.pending.Pending.file("examplegame")), false);
     final java.lang.reflect.Field bs = TurnBased.class.getDeclaredField("badgeSource"), bl = TurnBased.class.getDeclaredField("badgeLabel");
     bs.setAccessible(true); bl.setAccessible(true); bs.set(null, "examplegame"); bl.set(null, "Example Game");
     tb.game = "abcd1234"; tb.seat = "Red"; tb.sideOf.put("Red", "Red");
-    tb.badgeNow();
+    tb.badgeNow(true);
     final String f = new String(Files.readAllBytes(vbase.pending.Pending.file("examplegame")), StandardCharsets.UTF_8);
     expect("my move listed", f.contains("\"abcd1234\"") && f.contains("turn-based?m=ExampleGame&g=abcd1234"), true);
     tb.seat = "Blue"; tb.sideOf.put("Blue", "Blue");
-    tb.badgeNow();
+    tb.badgeNow(true);
     expect("their move: none", new String(Files.readAllBytes(vbase.pending.Pending.file("examplegame")), StandardCharsets.UTF_8).contains("abcd1234"), false);
     bs.set(null, null); vbase.fair.DiceService.url = oldUrl;
 
