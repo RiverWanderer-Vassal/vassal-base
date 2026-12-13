@@ -380,10 +380,9 @@ public final class RoomLink {
       for (Object o : list(m.get("opponents"))) g.opponents.add(String.valueOf(o));
       return g;
     }
-    /** A read-only key for the pending-moves helper: it lists this module's games waiting on the account (GET /players/waiting). Replaces this computer's old key for the module. */
-    public static String waitKey(String serviceUrl, String secret, String module) throws Exception {
-      Map<String, Object> b = body(secret); b.put("module", module);
-      final Object k = obj(service(serviceUrl, "/players/waitkey", b)).get("key");
+    /** A read-only key for the pending-moves helper: it lists the account's games waiting on it, in every module (GET /players/waiting). One per computer: replaces this computer's old key. */
+    public static String waitKey(String serviceUrl, String secret) throws Exception {
+      final Object k = obj(service(serviceUrl, "/players/waitkey", body(secret))).get("key");
       if (!(k instanceof String) || !((String) k).matches("[0-9a-f]{64}")) throw new IllegalStateException("no key");
       return (String) k;
     }

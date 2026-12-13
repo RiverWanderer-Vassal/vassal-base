@@ -34,6 +34,7 @@ helper never reads half of one). The package needs no Vassal classes.
 Install.ensure(true);                                  // as the module loads, if the player has the badge on
 Pending.report("ccn", "CCN", waitingGames);           // whenever it learns which games wait (empty list: none)
 Pending.server("ccn", "CCN", "https://.../waiting", 300, Map.of("Authorization", "Bearer ..."));
+Pending.refresh("ccn");                                // ask the server now (the module started, a move was made)
 Pending.watch("his", "Here I Stand", "Here I Stand", Path.of(".../HIS PBEM"), "*.vlog", lastSeen);
 Pending.remove("ccn");                                 // the player turned the badge off for this module
 ```
@@ -41,8 +42,13 @@ Pending.remove("ccn");                                 // the player turned the 
 - `report`: the games the module knows wait now. Each `Entry` has an id, game, title, opponent, since (epoch ms)
   and `open` (a save, log or module file, or a URL).
 - `server`: a game server the helper asks itself, no more often than `every` seconds (60 at least), while the
-  module is closed. It must answer `{"waiting": [entries]}` (same fields as above) over https. Of the module's
-  report and the server's last answer, the newer counts.
+  module is closed. It must answer `{"waiting": [entries]}` (same fields as above) over https, and may add
+  `"active": n`, the player's unfinished games there: at 0 the helper stops asking on the interval, as it does for a
+  key the server refuses (401 or 403, which also empties its list). Of the module's report and the server's last
+  answer, the newer counts.
+- `refresh`: the helper asks the source's server at its next look (within 20 seconds), whatever the interval. The
+  helper itself asks every server at once when it starts and from its **Refresh** menu item. `serverWorks` says
+  whether the source has a server whose key was not refused (else give it a new one).
 - `watch`: a folder where opponents' move files arrive (play by email saved to a folder, or a shared iCloud or
   Dropbox folder). Each file that matches the glob and changed after `seen` is a game waiting; the module moves
   `seen` on when the player has dealt with them (e.g. as it closes).

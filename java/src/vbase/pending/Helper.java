@@ -55,7 +55,7 @@ public final class Helper {
   private Helper() { }
 
   /** This helper's version: vassal-base's, raised with each release that changes the helper. */
-  public static final String VERSION = "0.12.9";
+  public static final String VERSION = "0.13.0";
   static final int TICK_SECONDS = 20;
 
   private static Path folder;
@@ -88,6 +88,7 @@ public final class Helper {
       return;
     }
     collector = new Collector(folder);
+    collector.refreshNow();   // at start, every game server is asked at once (Mark, 13 Dec 2026)
     updates = new Updates(folder, Collector::httpGet);
     settings = new Settings(folder).load();
     EventQueue.invokeAndWait(() -> {
@@ -233,6 +234,12 @@ public final class Helper {
       else mi.addActionListener(e -> openGame(i.entry.open, i.entry.since));
       menu.add(mi);
     }
+    final MenuItem refresh = new MenuItem("Refresh");
+    refresh.addActionListener(e -> {
+      collector.refreshNow();
+      if (ticker != null) ticker.schedule(() -> tick(heldLock), 0, TimeUnit.SECONDS);
+    });
+    menu.add(refresh);
     if (!v.problems.isEmpty()) {
       menu.addSeparator();
       for (String p : v.problems) {

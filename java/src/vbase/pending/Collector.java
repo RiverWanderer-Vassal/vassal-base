@@ -75,13 +75,15 @@ public final class Collector {
    */
   List<Item> collect(long now, boolean askServers, Settings settings) {
     problems.clear();
+    final boolean forced = askServers && force;
+    if (forced) force = false;
     final List<Item> out = new ArrayList<>();
     final Path dir = folder.resolve("sources");
     if (Files.isDirectory(dir)) {
       try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.json")) {
         for (Path f : ds) {
           try {
-            collectSource(f, now, askServers, out);
+            collectSource(f, now, askServers, forced, out);
           } catch (Throwable t) {   // one bad source never stops the others (a StackOverflowError included)
             problems.put(f.getFileName().toString(), "skipped: " + t);
           }
@@ -110,7 +112,7 @@ public final class Collector {
     return out;
   }
 
-  private void collectSource(Path f, long now, boolean askServers, List<Item> out) {
+  private void collectSource(Path f, long now, boolean askServers, boolean forced, List<Item> out) {
     final String name = f.getFileName().toString().replaceFirst("\\.json$", "");
     final Map<?, ?> m;
     try {
@@ -133,7 +135,7 @@ public final class Collector {
     final Object srv = m.get("server");
     if (srv instanceof Map) {
       final Map<?, ?> s = (Map<?, ?>) srv;
-      final Map<?, ?> cache = askServers ? askIfDue(name, s, now) : readCache(name);
+      final Map<?, ?> cache = askServers ? askIfDue(name, s, now, forced) : readCache(name);
       if (cache != null && Json.num(cache, "checked", 0) > reported) waiting = Json.list(cache, "waiting");
       if (cache != null && Json.str(cache, "error") != null) problems.put(name, "server: " + Json.str(cache, "error"));
     }
@@ -230,12 +232,25 @@ public final class Collector {
     }
   }
 
-  /** Asks the server when its interval has passed since the last try; keeps the answer (or the error) in the cache. */
-  private Map<?, ?> askIfDue(String source, Map<?, ?> s, long now) {
+  /** Set by {@link #refreshNow}: the next collect asks every server at once. */
+  private volatile boolean force;
+
+  /** Has the next {@link #collect} ask every server at once, whatever their intervals (the helper starting, its Refresh). */
+  public void refreshNow() { force = true; }
+
+  /**
+   * Asks the server when its interval has passed since the last try, when a module asked for it ({@code refresh} in the
+   * source's server, newer than the last try) or when {@link #refreshNow} did; keeps the answer (or the error) in the
+   * cache. A server that said {@code "active": 0} (the player has no unfinished games there), or that refused the key,
+   * is not asked on the interval again until a module or the player asks for a refresh.
+   */
+  private Map<?, ?> askIfDue(String source, Map<?, ?> s, long now, boolean forced) {
     final Map<?, ?> old = readCache(source);
     final long every = Math.max(60, Json.num(s, "every", 300)) * 1000L;
     final long tried = old == null ? 0 : Json.num(old, "tried", 0);
-    if (old != null && now - tried < every && tried <= now) return old;   // a clock set back counts as due
+    final boolean asked = forced || Json.num(s, "refresh", 0) > tried;
+    final boolean idle = old != null && (Json.num(old, "active", -1) == 0 || Boolean.TRUE.equals(old.get("refused")));
+    if (old != null && !asked && (idle || now - tried < every && tried <= now)) return old;   // a clock set back counts as due
     final String url = Json.str(s, "url");
     if (url == null) return old;
     final Map<String, String> headers = new LinkedHashMap<>();
@@ -253,11 +268,20 @@ public final class Collector {
       }
       c.put("checked", now);
       c.put("waiting", l);
+      final Object active = ((Map<?, ?>) o).get("active");
+      if (active instanceof Number) c.put("active", ((Number) active).longValue());
     } catch (IOException | RuntimeException x) {
-      // keep the last good answer, say why this one failed
-      if (old != null) {
+      final String why = String.valueOf(x.getMessage());
+      if (why.startsWith("HTTP 401") || why.startsWith("HTTP 403")) {
+        // the key no longer reads (signed out, or replaced): nothing waits from it, and no more asking until a refresh
+        c.put("checked", now);
+        c.put("waiting", new ArrayList<>());
+        c.put("refused", true);
+      } else if (old != null) {
+        // keep the last good answer, say why this one failed
         c.put("checked", Json.num(old, "checked", 0));
         c.put("waiting", Json.list(old, "waiting"));
+        if (old.get("active") != null) c.put("active", Json.num(old, "active", -1));
       }
       c.put("error", x.getMessage() == null ? x.getClass().getSimpleName() : x.getMessage());
     }

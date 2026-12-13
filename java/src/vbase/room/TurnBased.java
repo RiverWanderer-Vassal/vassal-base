@@ -181,76 +181,64 @@ public final class TurnBased implements GameComponent, CommandEncoder {
 
   private static volatile String badgeSource, badgeLabel;
   private static Timer badgeTimer;
-  /** Whether the helper has this session's read-only key (asks the service itself while the module is closed). */
-  private static volatile boolean serverSet;
+  /** The helper's source for every module's turn-based games, from the service (one key per computer). */
+  public static final String SHARED_SOURCE = "turnbased";
+  static final String SHARED_LABEL = "Turn-based games";
 
   /**
-   * Feeds the pending-moves badge with this module's turn-based games waiting on this player, as source
-   * {@code source} with this label: the module calls it while the player has the badge on (it is off by default), and
-   * with a null source when they turn it off (then {@code Pending.remove(source)} clears the list). The list comes
-   * from the service's game list when the player is signed in with Discord, otherwise from the open game alone. It
-   * is sent at once, after each move either way, and every five minutes while the module is open. Signed in, the
-   * helper also gets a read-only key (one per computer and module) to ask the service itself while the module is
-   * closed; turning the badge off drops this computer's keys.
+   * Feeds the pending-moves badge with the player's turn-based games: the module calls it while the player has the
+   * badge on (it is off by default), and with a null source when they turn it off (then {@code Pending.remove(source)}
+   * clears the module's own list).
+   * <p>Signed in with Discord, the helper asks the service for every module's games at once (source
+   * {@link #SHARED_SOURCE}, one read-only key per computer, every five minutes while the player has unfinished games),
+   * and this module only asks it to ask now: when it starts and after each move. Not signed in (or on a service without
+   * the waiting list), the module reports the game open here under its own source, at once, after each move and every
+   * five minutes. Built for the service's free plan (Cloudflare load review, 13 Dec 2026): no request per module per
+   * five minutes.
    */
   public static synchronized void badge(String source, String label) {
     badgeSource = source; badgeLabel = label == null ? source : label;
     if (badgeTimer != null) { badgeTimer.stop(); badgeTimer = null; }
-    serverSet = false;
-    if (source == null) {
-      final TurnBased t = running;
-      if (t != null) t.net.execute(() -> { try { RoomLink.Players.dropWaitKeys(DiceService.url, t.identity().notesSecret()); } catch (Exception ignored) { } });
-      return;
-    }
-    badgeTimer = new Timer(5 * 60 * 1000, e -> badge());
+    if (source == null) return;
+    badgeTimer = new Timer(5 * 60 * 1000, e -> { final TurnBased t = running; if (t != null && badgeSource != null) t.net.execute(() -> t.badgeNow(false)); });
     badgeTimer.start();
     badge();
   }
 
-  /** Sends the badge list again (after a move); nothing unless the module turned the badge on. */
-  static void badge() { final TurnBased t = running; if (t != null && badgeSource != null) t.net.execute(t::badgeNow); }
+  /** Sends the badge list again (a game opened, a move); nothing unless the module turned the badge on. */
+  static void badge() { final TurnBased t = running; if (t != null && badgeSource != null) t.net.execute(() -> t.badgeNow(true)); }
 
-  /** On the network thread. */
-  void badgeNow() {
+  /** On the network thread. ask: a move or a start (the helper asks the service now); false: the five-minute timer. */
+  void badgeNow(boolean ask) {
     final String source = badgeSource, label = badgeLabel;
     if (source == null) return;
-    final List<vbase.pending.Entry> out = new ArrayList<>();
-    final String module = host.serviceModule();
-    final String page = DiceService.url.replaceAll("/+$", "") + "/turn-based?m=" + enc(module) + "&g=";
+    final String base = DiceService.url.replaceAll("/+$", "");
+    if (vbase.pending.Pending.serverWorks(SHARED_SOURCE)) {
+      if (ask) vbase.pending.Pending.refresh(SHARED_SOURCE);
+      vbase.pending.Pending.report(source, label, new ArrayList<>());   // the shared list holds this module's games
+      return;
+    }
     try {
-      final String secret = identity().notesSecret();
-      final RoomLink.Players.Games gs = RoomLink.Players.games(DiceService.url, secret);
-      if (!serverSet) {
-        // signed in with Discord: the helper asks the service itself, every five minutes, while the module is closed
-        try {
-          final String key = RoomLink.Players.waitKey(DiceService.url, secret, module);
-          vbase.pending.Pending.server(source, label, DiceService.url.replaceAll("/+$", "") + "/players/waiting", 300,
-            java.util.Map.of("Authorization", "Bearer " + key));
-          serverSet = true;
-        }
-        catch (Exception older) { serverSet = true; }   // a service without the key: the module's own reports only
-      }
-      for (RoomLink.Players.Game g : gs.games) {
-        if (!module.equals(g.module) || !g.myMove || g.ended != null || g.timedOut || g.game == null) continue;
-        out.add(new vbase.pending.Entry(g.game, label, g.scenario == null ? "" : g.scenario, g.opponent() == null ? "" : g.opponent(),
-          millis(g.lastAt), page + enc(g.game)));
-      }
+      // signed in with Discord (the key needs it): the helper asks the service itself from now on
+      final String key = RoomLink.Players.waitKey(DiceService.url, identity().notesSecret());
+      vbase.pending.Pending.server(SHARED_SOURCE, SHARED_LABEL, base + "/players/waiting", 300, java.util.Map.of("Authorization", "Bearer " + key));
+      vbase.pending.Pending.report(source, label, new ArrayList<>());
+      return;
     }
     catch (Exception notSignedIn) {
-      // no list without Discord (or no network): only the game open here, which this computer knows itself
-      final String g = game, mine = sideOf.get(seat), next = host.awaiting();
-      if (g == null) return;
-      if (next != null && next.equals(mine)) out.add(new vbase.pending.Entry(g, label, host.label(), "", System.currentTimeMillis(), page + enc(g)));
+      // not signed in, an older service or no network: the game open here, which this computer knows itself
+    }
+    final List<vbase.pending.Entry> out = new ArrayList<>();
+    final String g = game, mine = sideOf.get(seat), next = host.awaiting();
+    if (g != null && next != null && next.equals(mine)) {
+      out.add(new vbase.pending.Entry(g, label, host.label(), "", System.currentTimeMillis(),
+        base + "/turn-based?m=" + enc(host.serviceModule()) + "&g=" + enc(g)));
     }
     vbase.pending.Pending.report(source, label, out);
   }
 
   private static String enc(String s) { return java.net.URLEncoder.encode(s == null ? "" : s, java.nio.charset.StandardCharsets.UTF_8); }
-  private static long millis(String iso) {
-    if (iso == null) return 0;
-    try { return java.time.Instant.parse(iso).toEpochMilli(); } catch (RuntimeException e) { }
-    try { return java.time.OffsetDateTime.parse(iso.replace(' ', 'T') + (iso.matches(".*[Zz+].*") ? "" : "Z")).toInstant().toEpochMilli(); } catch (RuntimeException e) { return 0; }
-  }
+
 
   /** For the Discord status: "Turn-based · your move" or "Turn-based · waiting for French", or null when not one. */
   public static String status() {
@@ -298,7 +286,7 @@ public final class TurnBased implements GameComponent, CommandEncoder {
             l.send(s, tk, n, parts.get(p), false, lastPart ? next : new RoomLink.Awaiting(s, "turn", host.turn()));
             sent = n;
           }
-          if (i == texts.size() - 1) badgeNow();
+          if (i == texts.size() - 1) badgeNow(true);
         }
         catch (Exception e) {
           // not this side's decision in the room (or no network): keep it for this player's next move

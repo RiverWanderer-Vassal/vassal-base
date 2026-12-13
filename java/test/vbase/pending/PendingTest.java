@@ -93,6 +93,40 @@ public final class PendingTest {
     Pending.report("ccn", "CCN", Collections.emptyList());   // the module, open later, knows better
     expect("a newer module report wins over the server's answer", new Collector(pf, fetch).collect(later + 62_000, false), "[]");
 
+    // refreshes: a module asks (Pending.refresh), the helper starts or the player presses Refresh (refreshNow)
+    answer[0] = "{\"waiting\": [{\"id\": \"r7\", \"game\": \"CCN\", \"since\": 5}], \"active\": 1}";
+    final Collector rc = new Collector(pf, fetch);
+    final long t1 = later + 63_000;
+    rc.collect(t1, true);
+    expect("not due yet: not asked", asked[0], 2);
+    Pending.clock = () -> t1 + 1;
+    Pending.refresh("ccn");
+    rc.collect(t1 + 2, true);
+    expect("a module's refresh asks at once", asked[0], 3);
+    answer[0] = "{\"waiting\": [], \"active\": 0}";
+    rc.refreshNow();
+    rc.collect(t1 + 3, true);
+    expect("Refresh asks at once", asked[0], 4);
+    rc.collect(t1 + 10 * 60_000, true);
+    expect("no unfinished games: not asked on the interval", asked[0], 4);
+    rc.refreshNow();
+    rc.collect(t1 + 10 * 60_000 + 1, true);
+    expect("but asked on Refresh", asked[0], 5);
+    expect("the key works", Pending.serverWorks("ccn"), true);
+    final Collector.Fetch refuse = (u, h) -> { asked[0]++; throw new IOException("HTTP 401"); };
+    final Collector kc = new Collector(pf, refuse);
+    kc.refreshNow();
+    got = kc.collect(t1 + 11 * 60_000, true);
+    expect("a refused key lists nothing", got, "[]");
+    expect("and the module knows to give a new key", Pending.serverWorks("ccn"), false);
+    kc.collect(t1 + 30 * 60_000, true);
+    expect("a refused key is not asked on the interval", asked[0], 6);
+    Pending.clock = () -> t1 + 31 * 60_000;
+    Pending.server("ccn", "CCN", "https://example.invalid/waiting", 300, Map.of("X-Player", "tok"));
+    new Collector(pf, fetch).collect(t1 + 31 * 60_000 + 1, true);
+    expect("a new key is asked at once", asked[0], 7);
+    expect("and works", Pending.serverWorks("ccn"), true);
+
     Pending.remove("ccn");
     Pending.clock = System::currentTimeMillis;
 

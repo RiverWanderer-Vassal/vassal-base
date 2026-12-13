@@ -89,11 +89,11 @@ public final class RoomServiceTest {
       final RoomLink l2 = new RoomLink(g2);
       l2.open("Example Game 1.0", "Scenario 2", seats, "Red", 0);
       l2.claim("Red", red.seatToken(g2), "Anna", RoomLink.Notes.hash(sec));
-      final String key = RoomLink.Players.waitKey(DiceService.url, sec, System.getProperty("vbase.diceModule", "Waterloo200"));
+      final String key = RoomLink.Players.waitKey(DiceService.url, sec);
       final java.net.HttpURLConnection w = (java.net.HttpURLConnection) new java.net.URL(base + "/players/waiting").openConnection();
       w.setRequestProperty("Authorization", "Bearer " + key);
       final String body = new String(w.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-      expect("the helper's key lists the game on Red's move", body.contains("\"" + g2 + "\"") && body.contains("Scenario 2"), true);
+      expect("the helper's key lists the game on Red's move", body.contains("\"" + g2 + "\"") && body.contains("Scenario 2") && body.matches("(?s).*\"active\":[1-9].*"), true);
       RoomLink.Players.dropWaitKeys(DiceService.url, sec);
       final java.net.HttpURLConnection w2 = (java.net.HttpURLConnection) new java.net.URL(base + "/players/waiting").openConnection();
       w2.setRequestProperty("Authorization", "Bearer " + key);
