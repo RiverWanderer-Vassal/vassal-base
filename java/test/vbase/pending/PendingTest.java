@@ -93,6 +93,30 @@ public final class PendingTest {
     Pending.report("ccn", "CCN", Collections.emptyList());   // the module, open later, knows better
     expect("a newer module report wins over the server's answer", new Collector(pf, fetch).collect(later + 62_000, false), "[]");
 
+    // asked at once as the helper starts and on Refresh; no timed checks while the player has no unfinished games there,
+    // until the module starts again (writes its file) (Mark, 13 Dec 2026)
+    final java.nio.file.attribute.FileTime w0 = java.nio.file.attribute.FileTime.fromMillis(1_000L);
+    Files.setLastModifiedTime(Pending.file("ccn"), w0);
+    answer[0] = "{\"waiting\": [], \"active\": 0}";
+    asked[0] = 0;
+    sc.askAll = true;
+    sc.collect(later + 63_000, true);
+    expect("asked at once on start or Refresh", asked[0], 1);
+    expect("askAll cleared after the pass", sc.askAll, false);
+    sc.collect(later + 63_000 + 3_600_000, true);
+    expect("no unfinished games: no timed checks", asked[0], 1);
+    Files.setLastModifiedTime(Pending.file("ccn"), java.nio.file.attribute.FileTime.fromMillis(later + 63_000 + 3_700_000));
+    sc.collect(later + 63_000 + 3_710_000, true);
+    expect("asked again once the module starts", asked[0], 2);
+    sc.askAll = true;
+    sc.collect(later + 63_000 + 3_720_000, true);
+    expect("Refresh asks even an idle one", asked[0], 3);
+    answer[0] = "{\"waiting\": [], \"active\": 2}";
+    sc.askAll = true;
+    sc.collect(later + 63_000 + 3_730_000, true);
+    sc.collect(later + 63_000 + 3_730_000 + 300_000, true);
+    expect("unfinished games: asked every interval again", asked[0], 5);
+
     Pending.remove("ccn");
     Pending.clock = System::currentTimeMillis;
 
