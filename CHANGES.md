@@ -2,6 +2,13 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.12.10: Refresh, and servers asked at once on start
+- `vbase.pending`: the helper asks every game server as it starts and from its menu's new Refresh item, whatever the
+  source's interval says. When a server's answer has `active: 0` (no unfinished games there) and nothing waiting, that
+  source gets no timed checks until its module writes its source file again (starts) or Refresh; otherwise its interval
+  (five minutes from rooms) as before. Helper version 0.12.10.
+- **Both cores:** nothing required. Servers may add `active` (count of the player's unfinished games) to their answer.
+
 ## v0.12.9: the mark in full colour always
 - `vbase.pending`: the helper's menu bar mark is no longer faded when no games wait (it also starts and finds Vassal);
   the red pill still gives the count. Helper version 0.12.9.

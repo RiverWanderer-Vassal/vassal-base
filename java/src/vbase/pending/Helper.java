@@ -55,7 +55,7 @@ public final class Helper {
   private Helper() { }
 
   /** This helper's version: vassal-base's, raised with each release that changes the helper. */
-  public static final String VERSION = "0.12.9";
+  public static final String VERSION = "0.12.10";
   static final int TICK_SECONDS = 20;
 
   private static Path folder;
@@ -88,6 +88,7 @@ public final class Helper {
       return;
     }
     collector = new Collector(folder);
+    collector.askAll = true;   // every server at once as the helper starts (Mark, 13 Dec 2026)
     updates = new Updates(folder, Collector::httpGet);
     settings = new Settings(folder).load();
     EventQueue.invokeAndWait(() -> {
@@ -279,6 +280,9 @@ public final class Helper {
     if (other.getItemCount() > 0) menu.add(other);
     if (devs.getItemCount() > 0) menu.add(devs);
     menu.add(settingsMenu(v));
+    final MenuItem refresh = new MenuItem("Refresh");
+    refresh.addActionListener(e -> refreshNow());
+    menu.add(refresh);
     menu.addSeparator();
     final MenuItem quit = new MenuItem("Quit");
     quit.addActionListener(e -> {
@@ -453,6 +457,13 @@ public final class Helper {
     }
     stranded.keySet().retainAll(still);
     return closed;
+  }
+
+  /** The menu's Refresh: every game server, the folders and the running Vassals looked at now (Mark, 13 Dec 2026). */
+  static void refreshNow() {
+    log("refresh from the menu");
+    if (collector != null) collector.askAll = true;
+    if (ticker != null) ticker.execute(() -> tick(heldLock));
   }
 
   /** An item that starts a copy's Module Manager; greyed out while that copy runs (Mark, 9 Dec 2026). */
