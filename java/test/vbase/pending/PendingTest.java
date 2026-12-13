@@ -127,6 +127,7 @@ public final class PendingTest {
     expect("the key works", Pending.serverWorks("ccn"), true);
     // a refused key (signed out, replaced): an empty list, no timed checks, and the module gives a new key
     final Collector.Fetch refuse = (u, h) -> { asked[0]++; throw new IOException("HTTP 401"); };
+    Files.setLastModifiedTime(Pending.file("ccn"), w0);   // the module wrote nothing since
     final Collector kc = new Collector(pf, refuse);
     kc.askAll = true;
     expect("a refused key lists nothing", kc.collect(t2 + 30_000, true), "[]");
