@@ -2,12 +2,79 @@
 
 What each release asks of the cores that copy it. Newest first.
 
-## v0.12.0: the badge asks the service while the module is closed
-- `TurnBased.badge`: signed in with Discord, the module gives the pending-moves helper a read-only key for this
-  module's waiting games (`RoomLink.Players.waitKey`), so the helper asks the service itself every five minutes while
-  every module is closed; `badge(null, null)` drops the keys. Needs fairplay-service with `/players/waiting`
-  (migration 0014); an older service is harmless (module reports only).
-- **Both cores:** sync; nothing else.
+## v0.12.9: the mark in full colour always
+- `vbase.pending`: the helper's menu bar mark is no longer faded when no games wait (it also starts and finds Vassal);
+  the red pill still gives the count. Helper version 0.12.9.
+- **Both cores:** nothing required.
+
+## v0.12.8: Bring to front for a running Vassal
+- `vbase.pending`: on a Mac, a running Vassal's menu item has "Bring to front", which brings its Module Manager forward
+  (or, when that is not in the Dock, one of its games), by process id through AppKit and, for the Module Manager, by
+  its app through Launch Services; no permission is asked. "Quit this Vassal (if it is stuck)" stays below it.
+  Helper version 0.12.8.
+- **Both cores:** nothing required.
+
+## v0.12.7: the helper closes a stranded Vassal itself
+- `vbase.pending`: on a Mac, a Module Manager that is not a Dock app at all, and whose games (if any) are not Dock apps
+  either, for a minute and three looks, is closed by the helper with those unseen games, logged, and noted in the menu
+  ("Closed a hidden Vassal ..."). One in the Dock (even hidden with Command-H) or with a game the player can see is
+  never closed; it keeps "Quit this Vassal".
+  Helper version 0.12.7.
+- **Both cores:** nothing required.
+
+## v0.12.6: a hidden Vassal is said to be hidden
+- `vbase.pending`: on a Mac, a running Module Manager that isn't a shown Dock app (macOS's `lsappinfo`) is listed as
+  "running in the background, no window", with "Quit this Vassal" beside it. Helper version 0.12.6.
+- **Both cores:** nothing required.
+
+## v0.12.5: quit a running Vassal from the pending-moves menu
+- `vbase.pending`: a running copy's item is a submenu with "Quit this Vassal", which ends its Module Manager as a
+  normal quit would; one left running with no window after a crash can't otherwise be found. Helper version 0.12.5.
+- **Both cores:** nothing required.
+
+## v0.12.4: no false "(running)" for Vassal
+- `vbase.pending`: the running check never counts the helper itself (or any pending-moves helper), and outside
+  Windows never counts a process whose command line the system hides, so a Vassal whose Java runs the helper no longer
+  shows "(running)" after a restart. A copy's own name reads "Vassal", not "VASSAL", in the menu. Helper version 0.12.4.
+- **Both cores:** nothing required.
+
+## v0.12.3: update answers kept by an older helper are asked again
+- `vbase.pending`: each kept update answer names the helper version that got it; a new helper asks again at once
+  rather than trusting an older one's answer (an older helper's "answer too long" held back the Vassal notice).
+  Helper version 0.12.3.
+- **Both cores:** nothing required.
+
+## v0.12.2: the pending-moves mouseover shows the helper's version
+- `vbase.pending`: the mark's mouseover reads "Vassal Helper 0.12.2" with how things stand on the line below, as
+  Dropbox's does. Helper version 0.12.2.
+- **Both cores:** nothing required.
+
+## v0.12.1: the Vassal update notice works
+- `vbase.pending`: the Vassal update check asks GitHub for the latest release alone (`releases/latest`, about 20 KB).
+  Vassal's full release list is about 1.7 MB a page, over the 1 MB an answer may be, so the check never got an answer
+  and no Vassal update was ever shown. Helper version 0.12.1.
+- **Both cores:** nothing required.
+
+## v0.12.0: the pending-moves badge switch, standard in every module
+- `vbase.badge.PendingBadge.start(() -> "<key>")` (Mark, 10 Dec 2026: "The widget is good. Promote it to standard";
+  asked once for all modules): a General preference; a module new to this computer turns itself on when the helper is
+  installed, else takes the player's last answer in any module (a shared file beside the helper), and asks only when
+  there is none. On: `Install.ensure(true)`, `Pending.module(...)` with the
+  module's version and its full releases on vassal-module-issues (tag `<key>-vX.Y.Z`), `TurnBased.badge(...)`. Off:
+  this module's line only (`Pending.remove`). `PendingBadge.stop()` as the module closes. No question under `vbase.test`.
+- **vassal-module-core:** sync; call `PendingBadge.start` in every module's addTo, with its release key; add
+  `vbase/badge` to core-files.txt. **cc-ue-core:** may use it the same way (key e.g. `ccn`), or keep its own switch.
+## v0.11.2: pending moves tells Vassal dev builds from releases
+- `vbase.pending`: "Open Vassal" starts the newest published release installed; development builds (a `-SNAPSHOT`
+  library in Vengine.jar's Class-Path, or a version with more than numbers) are listed under "Open a Vassal dev build",
+  and the Vassal update notice is measured against the newest release installed, so a dev build never hides it.
+  jpackage-built apps (Contents/app) show as running too. Helper version 0.11.2.
+- **Both cores:** nothing required.
+
+## v0.11.1: a larger pending-moves mark
+- `vbase.pending`: the helper's menu bar mark is drawn at the bar's full height (22 points, 44 pixels on Retina)
+  instead of 18, to match the other menu bar icons; the pill is unchanged. Helper version 0.11.1.
+- **Both cores:** nothing required.
 
 ## v0.11.0: turn-based games feed the pending-moves badge
 - `TurnBased.badge(source, label)`: while the player has the badge on, turn-based play reports this module's games

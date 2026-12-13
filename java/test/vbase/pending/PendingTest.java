@@ -137,11 +137,11 @@ public final class PendingTest {
     expect("newest full release of the module", Json.str(Updates.pick(Json.parse(rel), "hereistand"), "html_url"), "https://x/344");
     expect("dev tag is not a version", Updates.versionOf("hereistand-v0.3.45-dev", "hereistand"), null);
     expect("Vassal's own tags", Updates.versionOf("3.8.4", "") + " " + Updates.versionOf("v3.8.5", ""), "3.8.4 3.8.5");
-    final String vrel = "[{\"tag_name\": \"3.9.0-beta1\", \"prerelease\": true, \"html_url\": \"https://v/b\"}, {\"tag_name\": \"3.8.5\", \"html_url\": \"https://v/385\"}]";
     final int[] gh = {0};
     final Collector.Fetch ghFetch = (u, h) -> {
       gh[0]++;
-      return u.contains("vassalengine") ? vrel : rel;
+      if (u.contains("vassalengine")) return u.endsWith("/releases/latest") ? "{\"tag_name\": \"3.8.5\", \"html_url\": \"https://v/385\"}" : "too long";
+      return rel;
     };
     Pending.module("his2", "Here I Stand", "0.3.40", "RiverWanderer-Vassal/vassal-module-issues", "hereistand");
     final Settings st = new Settings(pf).load();
@@ -152,6 +152,13 @@ public final class PendingTest {
     expect("asked GitHub once per repository", gh[0], 2);
     upd.find(t0 + 3600_000L, true, "3.8.4", st);
     expect("not asked again within a day", gh[0], 2);
+    // a failure kept by an older helper is asked again at once
+    final Path uc = pf.resolve("cache").resolve("updates.json");
+    final String keep = new String(Files.readAllBytes(uc));
+    Files.write(uc, ("{\"vassal\": {\"tried\": " + (t0 + 3600_000L) + ", \"error\": \"answer too long\"}}").getBytes());
+    expect("an older helper's failure is asked again", upd.find(t0 + 7200_000L, true, "3.8.4", st).toString().contains("vassal 3.8.5"), true);
+    expect("asked again (Vassal, and the module the file no longer holds)", gh[0], 4);
+    Files.write(uc, keep.getBytes());
     expect("up to date: no line", upd.find(t0, false, "3.8.5", st).size(), 1);
     st.skipped.add("hereistand 0.3.44");
     expect("Don't remind me", upd.find(t0, false, "3.8.4", st), "[vassal 3.8.5]");
@@ -159,6 +166,7 @@ public final class PendingTest {
     Pending.remove("his2");
     expect("summary", Helper.summary(3, 1), "3 games wait on you  \u00b7  1 update");
     expect("summary, nothing", Helper.summary(0, 0), "No games wait on you");
+    expect("mouseover names the helper and its version", Helper.tooltip(0, 0), "Vassal Helper " + Helper.VERSION + "\nNo games wait on you");
 
     // recent games, newest first, only files that exist
     final Path g1 = Files.write(tmp.resolve("g1.vsav"), new byte[1]), g2 = Files.write(tmp.resolve("g2.vsav"), new byte[1]);
@@ -268,7 +276,31 @@ public final class PendingTest {
     }
     Files.createDirectories(apps.resolve("Notes.app").resolve("Contents"));
     expect("Mac copies, newest first", Installs.find(Arrays.asList(apps), "mac"),
-      "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4, Vassal 3.8.4 (VASSAL BigMac), Vassal 3.7.30]");
+      "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4, Vassal 3.8.4 (Vassal BigMac) [dev], Vassal 3.7.30]");
+    // development builds apart from releases; updates measured against the newest release installed
+    expect("dev builds", Arrays.asList(Installs.dev("3.8.2", "VASSAL", null), Installs.dev("3.8.2", "VASSAL 3.8.2", null),
+      Installs.dev("3.7.12", "VASSAL-3.7.12", null), Installs.dev("3.8.4-SNAPSHOT", "VASSAL", null), Installs.dev("3.8.4-12-gabc1234", "VASSAL", null),
+      Installs.dev("3.8.4", "VASSAL BigMac", null), Installs.dev("3.9.0-beta2", "VASSAL 3.9.0-beta2", null),
+      Installs.dev("3.8.3", "VASSAL 2", true), Installs.dev("3.8.4", "VASSAL", false), Installs.dev("3.8.4", "VASSAL BigMac", false)),
+      "[false, false, false, true, true, true, true, true, false, false]");
+    expect("update measured against the newest release", Helper.installedRelease(Installs.find(Arrays.asList(apps), "mac")), "3.10.1");
+    final Path shiny = Files.createDirectories(tmp.resolve("ShinyApps"));
+    for (String[] a : new String[][] {{"VASSAL.app", "3.8.2", "Resources/Java", "lib/vassal-deprecation-3.8.2.jar"},
+      {"VASSAL Notes Issue.app", "3.8.5", "app", "lib/vassal-deprecation-3.8.5-SNAPSHOT.jar"}}) {
+      final Path c = Files.createDirectories(shiny.resolve(a[0]).resolve("Contents"));
+      Files.write(c.resolve("Info.plist"), ("<key>CFBundleShortVersionString</key><string>" + a[1] + "</string>").getBytes());
+      final java.util.jar.Manifest mf = new java.util.jar.Manifest();
+      mf.getMainAttributes().put(java.util.jar.Attributes.Name.MANIFEST_VERSION, "1.0");
+      mf.getMainAttributes().put(java.util.jar.Attributes.Name.CLASS_PATH, a[3]);
+      final Path jar = Files.createDirectories(c.resolve(a[2])).resolve("Vengine.jar");
+      try (java.util.jar.JarOutputStream jo = new java.util.jar.JarOutputStream(Files.newOutputStream(jar), mf)) { }
+    }
+    final List<Installs.Copy> sh = Installs.find(Arrays.asList(shiny), "mac");
+    expect("a dev build is listed but not the default", sh + " " + Installs.newestRelease(sh), "[Vassal 3.8.5 (Vassal Notes Issue) [dev], Vassal 3.8.2] Vassal 3.8.2");
+    expect("a dev build hides no update", Helper.installedRelease(sh), "3.8.2");
+    final String notes = shiny.resolve("VASSAL Notes Issue.app").toString();
+    Installs.markRunning(sh, Arrays.asList(new String[][] {{notes + "/Contents/MacOS/VASSAL", notes + "/Contents/MacOS/VASSAL"}}));
+    expect("a jpackage app's launcher is its Module Manager", sh, "[Vassal 3.8.5 (Vassal Notes Issue) [dev] (running), Vassal 3.8.2]");
     final Path progFiles = tmp.resolve("Program Files");
     Files.createDirectories(progFiles.resolve("VASSAL-3.7.12"));
     Files.write(progFiles.resolve("VASSAL-3.7.12").resolve("VASSAL.exe"), new byte[1]);
@@ -293,14 +325,80 @@ public final class PendingTest {
         + "/Contents/MacOS/../.. -Xdock:name=VASSAL -classpath Contents/Resources/Java/Vengine.jar VASSAL.launch.ModuleManager"},
       new String[] {"/bin/bash", "/bin/bash " + a3730 + "/Contents/MacOS/VASSAL.sh"},
       new String[] {a384 + "/Contents/MacOS/jre/bin/java", a384 + "/Contents/MacOS/jre/bin/java -Xmx64m -jar /x/vassal-pending-helper.jar"}));
+    expect("its Module Manager's process is kept for Quit", macs2.get(3).managers.size() + " " + macs2.get(3).playing, "0 false");
     expect("running Module Manager as macOS reports it", macs2,
-      "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4, Vassal 3.8.4 (VASSAL BigMac), Vassal 3.7.30 (running)]");
-    expect("running Module Manager marked", macs, "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4 (running), Vassal 3.8.4 (VASSAL BigMac), Vassal 3.7.30]");
+      "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4, Vassal 3.8.4 (Vassal BigMac) [dev], Vassal 3.7.30 (running)]");
+    expect("running Module Manager marked", macs, "[Vassal 3.10.1 (Vassal 2), Vassal 3.8.4 (running), Vassal 3.8.4 (Vassal BigMac) [dev], Vassal 3.7.30]");
     final List<Installs.Copy> wins = Installs.find(Arrays.asList(progFiles), "win");
     final String w384 = progFiles.resolve("VASSAL-3.8.4").toString();
     Installs.markRunning(wins, Arrays.asList(new String[] {w384 + java.io.File.separator + "jre" + java.io.File.separator + "bin" + java.io.File.separator + "javaw.exe", ""},
-      new String[] {progFiles.resolve("VASSAL-3.7.12").resolve("uninst.exe").toString(), ""}));
+      new String[] {progFiles.resolve("VASSAL-3.7.12").resolve("uninst.exe").toString(), ""}), "win");
     expect("running copy without a command line", wins, "[Vassal 3.8.4 (running), Vassal 3.7.12]");
+    // the helper itself runs a Vassal's Java: never a running Vassal (Mark, 11 Dec 2026: "(running)" with Vassal closed)
+    final List<Installs.Copy> macs3 = Installs.find(Arrays.asList(apps), "mac");
+    Installs.markRunning(macs3, Arrays.asList(
+      new String[] {a384 + "/Contents/MacOS/jre/bin/java", ""},
+      new String[] {a384 + "/Contents/MacOS/jre/bin/java", a384 + "/Contents/MacOS/jre/bin/java -Xmx64m -jar /x/vassal-pending-helper-0.12.4.jar VASSAL.launch.ModuleManager"}), "mac");
+    expect("the helper and hidden command lines are not a running Vassal on a Mac", macs3.toString().contains("running"), false);
+    expect("Vassal, not VASSAL, in a copy's name", macs3.get(2).label(), "Vassal 3.8.4 (Vassal BigMac)");
+    // a Module Manager's process id is kept so the menu can quit it; an open game of the same copy holds that back
+    final List<Installs.Copy> macs4 = Installs.find(Arrays.asList(apps), "mac");
+    Installs.markRunning(macs4, Arrays.asList(
+      new String[] {"Contents/MacOS/jre/bin/java", "java -Duser.dir=" + a384 + "/Contents/MacOS/../.. -classpath Contents/Resources/Java/Vengine.jar VASSAL.launch.ModuleManager", "31374"},
+      new String[] {"/x/dock/Here I Stand/Here I Stand", "x -Duser.dir=" + a384 + "/Contents/MacOS/../.. -cp Contents/Resources/Java/Vengine.jar VASSAL.launch.Player --load -- /x/HereIStand.vmod", "40376"}), "mac");
+    final Installs.Copy v384 = macs4.get(1);
+    expect("Module Manager kept for Quit, game open", v384.running + " " + v384.managers + " " + v384.playing, "true [31374] true");
+    // hidden or shown: lsappinfo as macOS 26 prints it (iMac, 11 Dec 2026)
+    final String lsList = "  1) \"VASSAL\" ASN:0x0-0x3d36d33: \n    bundleID=\"net.java.openjdk.java\"\n    pid = 31374 type=\"Foreground\" flavor=3\n"
+      + "  2) \"Vassal pending moves\" ASN:0x0-0x3ffdffa: \n    pid = 86948 type=\"UIElement\" flavor=3\n";
+    Installs.markHidden(macs4, lsList, "[ ASN:0x0-0x3d36d33-\"VASSAL\": ]");
+    expect("a Module Manager in the Dock and shown is not hidden", v384.hidden, false);
+    Installs.markHidden(macs4, lsList, "[ ASN:0x0-0x1-\"Finder\": ]");
+    expect("one not in the visible list is hidden", v384.hidden, true);
+    expect("bring to front: its Module Manager in the Dock", v384.frontPid, 31374L);
+    expect("bring to front asks AppKit for that process", String.join(" ", Installs.frontCommand(31374)).contains(
+      "runningApplicationWithProcessIdentifier(31374)"), true);
+    Installs.markHidden(macs4, "  1) \"Finder\" ASN:0x0-0x1: \n    pid = 5 type=\"Foreground\"\n", "[ ASN:0x0-0x1-\"Finder\": ]");
+    expect("one the Dock doesn't know is hidden", v384 + "", "Vassal 3.8.4 (running, no window)");
+    expect("nothing in the Dock: nothing to bring to the front", v384.frontPid, 0L);
+    v384.games.add(40376L);
+    Installs.markHidden(macs4, "  1) \"Here I Stand\" ASN:0x0-0x9: \n    pid = 40376 type=\"Foreground\"\n",
+      "[ ASN:0x0-0x9-\"Here I Stand\": ]");
+    expect("a game in the Dock is brought forward when its Module Manager is not", v384.frontPid, 40376L);
+    v384.games.clear();
+    v384.hidden = false;
+    Installs.markHidden(macs4, "", "");
+    expect("unknown marks nothing", v384.hidden, false);
+    // a stranded Module Manager (no Dock app, no game) is closed after a minute and three looks; never with a game open
+    final List<Long> quitPids = new ArrayList<>();
+    Helper.quitter = c -> { quitPids.addAll(c.managers); return c.managers.size(); };
+    final List<Installs.Copy> st1 = Installs.find(Arrays.asList(apps), "mac");
+    Installs.markRunning(st1, Arrays.<String[]>asList(new String[] {"Contents/MacOS/jre/bin/java",
+      "java -Duser.dir=" + a384 + "/Contents/MacOS/../.. -classpath Contents/Resources/Java/Vengine.jar VASSAL.launch.ModuleManager", "777"}), "mac");
+    Installs.markHidden(st1, "  1) \"Finder\" ASN:0x0-0x1: \n    pid = 5 type=\"Foreground\"\n", "[ ASN:0x0-0x1-\"Finder\": ]");
+    expect("stranded: no Dock app", st1.get(1).noDock + " " + st1.get(1).hidden, "true true");
+    Helper.closeStranded(st1, 0);
+    Helper.closeStranded(st1, 30_000);
+    expect("not closed before a minute", quitPids, "[]");
+    Helper.closeStranded(st1, 61_000);
+    expect("closed after a minute and three looks", quitPids, "[777]");
+    quitPids.clear();
+    st1.get(1).playing = true;
+    st1.get(1).games.add(888L);
+    st1.get(1).gamesNoDock = false;
+    for (long t = 0; t <= 300_000; t += 20_000) Helper.closeStranded(st1, 100_000_000L + t);
+    expect("never with a game the player can see", quitPids, "[]");
+    st1.get(1).gamesNoDock = true;
+    for (long t = 0; t <= 80_000; t += 20_000) Helper.closeStranded(st1, 150_000_000L + t);
+    expect("a game restored with nothing to see is closed with it", quitPids, "[777, 888]");
+    quitPids.clear();
+    st1.get(1).playing = false;
+    st1.get(1).games.clear();
+    Installs.markHidden(st1, lsList.replace("31374", "777"), "[ ASN:0x1-0x1-\"Finder\": ]");
+    expect("hidden with Command-H: in the Dock, not stranded", st1.get(1).noDock + " " + st1.get(1).hidden, "false true");
+    for (long t = 0; t <= 300_000; t += 20_000) Helper.closeStranded(st1, 200_000_000L + t);
+    expect("never one in the Dock", quitPids, "[]");
+    Helper.quitter = Installs::quit;
 
     // the helper's bits
     expect("versions by number", Install.compare("0.10.0", "0.9.9") > 0, true);
@@ -309,7 +407,7 @@ public final class PendingTest {
       "[now, 5 min, 3 h, 1 day, 3 days]");
     expect("menu bar picture at 2x", Helper.draw(7, 2).getWidth(), 44);
     expect("Vassal Plus icon readable", Icon.vassalPlus(1) != null && Icon.vassalPlus(2) != null, true);
-    expect("icon sizes", Icon.vassalPlus(1).getWidth() + "/" + Icon.vassalPlus(2).getWidth(), "18/36");
+    expect("icon sizes", Icon.vassalPlus(1).getWidth() + "/" + Icon.vassalPlus(2).getWidth(), "22/44");
     final java.awt.image.BufferedImage waiting = Helper.draw(2, 2), none = Helper.draw(0, 2);
     expect("games waiting: red pill top right", Integer.toHexString(waiting.getRGB(25, 11)).startsWith("ffd6"), true);
     int white = 0;

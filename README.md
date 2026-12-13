@@ -19,6 +19,7 @@ Vassal's API.
 | `vbase.undo`, `vbase.ui` | Undo and Redo for every module: the rules (never past dice, cards or anything hidden being shown; only your own steps; no limit solo), the two arrow buttons with their hovers and keys, readable greyed buttons, and a ready record for modules built on Vassal's commands | [docs/undo.md](docs/undo.md) |
 | `vbase.vassalfix` | Code standing in for Vassal until a Vassal release has it: one About where the system puts it, an About box per system with the Vassal Engine badge, the module's own Mac Dock icon, and the module's name (not "java") in the Mac Dock | [docs/vassal-fixes.md](docs/vassal-fixes.md) |
 | `vbase.pending` | Pending moves: modules report the games waiting on the player, and a small helper outside Vassal (shipped inside the modules) shows the count in the menu bar or tray after they close | [docs/pending-moves.md](docs/pending-moves.md) |
+| `vbase.badge` | The pending-moves badge switch for a module: a preference, a question asked once, and the module's line for the helper (`PendingBadge.start`) | [docs/pending-moves.md](docs/pending-moves.md) |
 
 Planned, one release at a time: game logs, issue and test reports
 through the report service, module update check ([docs/roadmap.md](docs/roadmap.md)).
