@@ -2,6 +2,14 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.15.0: the About pattern
+- New `vbase.about` (docs/about.md): `About.show` (picture, heading, three notice lines with the policy linked,
+  Credits, Find a copy, Licence, Privacy, Close, Vassal badge; wraps; one at a time), `Box` and `Picture` (box covers
+  lift to the front on hover and open the publisher's page, for About and a Start Screen), `Privacy.html` (the page
+  from the module's real features).
+- **Both cores:** sync, and list `vbase/about/*` as core files. A module of a published game passes its About to
+  `VassalFix.install(() -> About.show(null, spec))`; nothing changes for a module that doesn't.
+
 ## v0.14.0: Fair Play with Discord sign-in, and bans
 - `DiceService.newGame` sends the player's secret (vbase.room's Identity notes secret, as /players/* take) so the
   service knows who started the game. Needs fairplay-service 0.6.15 (PR 48): for the modules in its REQUIRE_SIGNIN
