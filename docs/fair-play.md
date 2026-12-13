@@ -54,3 +54,11 @@ back to a local roll, reported.
 `vbase.fair.FairTest` (the dice and hashes against the C&C UE values, signatures with a throwaway key, every check, the
 command as it travels). `vbase.fair.ServiceTest` runs against a local service (`npm run dev` in fairplay-service with a
 test key in `.dev.vars`; `-Dvbase.diceUrl=http://127.0.0.1:8787 -Dvbase.diceKey=<its public key>`), skipped otherwise.
+
+## Discord sign-in and bans (v0.14.0)
+A new game carries the player's secret (the one /players/* take), so the service knows who started it. For the
+modules the service lists in REQUIRE_SIGNIN (Waterloo200, Fleet, HereIStand; the C&C UE modules stay open) a game
+without a signed-in player is refused with 401: the roll is made here, logged as not secured, and the player is
+offered Tools > Sign in with Discord… (once a session). A banned account (Mark bans players from his Discord server;
+the service copies the list) gets 403 on new games, claims, rolls, deals and moves in games it started: the chat says
+so plainly and the rolls are made here, not secured. Nothing is ever a dead end.

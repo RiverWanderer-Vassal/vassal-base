@@ -2,6 +2,19 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.14.0: Fair Play with Discord sign-in, and bans
+- `DiceService.newGame` sends the player's secret (vbase.room's Identity notes secret, as /players/* take) so the
+  service knows who started the game. Needs fairplay-service 0.6.15 (PR 48): for the modules in its REQUIRE_SIGNIN
+  (Waterloo200, Fleet, HereIStand) a game without a signed-in player is refused (`Refused.signIn()`, 401), and a
+  banned account (Mark bans through his Discord server) is refused everywhere (`Refused.banned()`, 403).
+- `FairPlay`: refused for sign-in, the roll is made here (logged as not secured) and the player is offered the
+  "Sign in with Discord" window, once a session; signed in, rolls are secured again. Banned: said plainly in the chat,
+  rolls here, not secured. No dead end. `FairPlay.retry()`.
+- `TurnBased`: starting a turn-based game when sign-in is needed says so and opens the sign-in window; a banned
+  account is told plainly (start, claim, moves).
+- **Both cores:** sync. A module that starts service games itself (Here I Stand's hidden hands) should handle
+  `Refused.signIn()` and `Refused.banned()` the same way (`DiceService.signInWindow` opens the window).
+
 ## v0.13.0: the badge asks the service while every module is closed
 - `TurnBased.badge`: signed in with Discord, the helper gets one read-only key per computer and asks the service for
   every module's waiting turn-based games at once (source `turnbased`, `GET /players/waiting`): every five minutes
