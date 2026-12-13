@@ -129,6 +129,7 @@ public final class TurnBased implements GameComponent, CommandEncoder {
     t.button.addActionListener(e -> t.menu().show(t.button, 0, t.button.getHeight()));
     if (gm.getToolBar() != null) gm.getToolBar().add(t.button);
     SwingUtilities.invokeLater(t::toolsMenu);
+    DiceService.signInWindow = () -> SwingUtilities.invokeLater(t::discordNotes);
   }
 
   /** Tools > Turn-based games… and Sign in with Discord…, below Vassal's dividing line, as in the C&C UE modules. */
@@ -302,6 +303,7 @@ public final class TurnBased implements GameComponent, CommandEncoder {
   private void warnHeld(Exception e) {
     if (warnedHeld) return;
     warnedHeld = true;
+    if (e instanceof DiceService.Refused && ((DiceService.Refused) e).banned()) { warn(t("tb.banned")); return; }
     warn(e instanceof DiceService.Refused && ((DiceService.Refused) e).status == 409 ? t("tb.warn.held") : t("tb.warn.offline"));
   }
 
@@ -444,6 +446,13 @@ public final class TurnBased implements GameComponent, CommandEncoder {
           done.accept(t("tb.started", g));
         });
       }
+      catch (DiceService.Refused e) {
+        SwingUtilities.invokeLater(() -> {
+          if (e.banned()) done.accept(t("tb.banned"));
+          else if (e.signIn()) { done.accept(t("tb.signIn.needed")); discordNotes(); }
+          else done.accept(t("tb.warn.startFailed", e.getMessage()));
+        });
+      }
       catch (Exception e) { SwingUtilities.invokeLater(() -> done.accept(t("tb.warn.startFailed", e.getMessage()))); }
     });
   }
@@ -514,7 +523,10 @@ public final class TurnBased implements GameComponent, CommandEncoder {
     final RoomLink.SeatToken tk = token; final String name = playerName();
     net.execute(() -> {
       try { l.claim(mySeat, tk, name, RoomLink.Notes.hash(identity().notesSecret())); }
-      catch (Exception e) { SwingUtilities.invokeLater(() -> warn(t("tb.join.claim", e.getMessage()))); }
+      catch (Exception e) {
+        final boolean banned = e instanceof DiceService.Refused && ((DiceService.Refused) e).banned();
+        SwingUtilities.invokeLater(() -> warn(banned ? t("tb.banned") : t("tb.join.claim", e.getMessage())));
+      }
     });
     apply(all);
     takeSide(sideOf.get(mySeat));
@@ -617,6 +629,7 @@ public final class TurnBased implements GameComponent, CommandEncoder {
         SwingUtilities.invokeLater(() -> {
           loading[0] = true;
           status.setText(!n.enabled ? t("tb.discord.notSetUp") : n.linked ? t("tb.discord.signedInAs", n.name != null ? n.name : n.discordName) : t("tb.discord.notLinked"));
+          if (n.linked) FairPlay.retry();   // signed in: Fair Play asks the service again
           signIn.setEnabled(n.enabled && !n.linked); unlink.setEnabled(n.linked);
           final boolean none = "none".equals(n.defaultMode);
           def.setSelectedIndex(none ? 1 : 0);
@@ -867,6 +880,8 @@ public final class TurnBased implements GameComponent, CommandEncoder {
     ENGLISH.put("tb.join.full", "Every side of this game is taken.");
     ENGLISH.put("tb.join.side", "Your side:");
     ENGLISH.put("tb.join.noStart", "The game on the server has no starting position.");
+    ENGLISH.put("tb.signIn.needed", "Turn-based games in this module need you to sign in with Discord first. Sign in in the window that opens, then start the turn-based game again.");
+    ENGLISH.put("tb.banned", "Turn-based: your account is banned from the Fair Play service, so this game can't be played on it. Ask the module's maintainer if you think this is a mistake.");
     ENGLISH.put("tb.join.claim", "Turn-based: your side could not be claimed: {0}");
     ENGLISH.put("tb.pass.title", "Pass the move");
     ENGLISH.put("tb.pass.ask", "Pass the move to:");
