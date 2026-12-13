@@ -43,8 +43,9 @@ Pending.remove("ccn");                                 // the player turned the 
   and `open` (a save, log or module file, or a URL).
 - `server`: a game server the helper asks itself, no more often than `every` seconds (60 at least), while the
   module is closed. It must answer `{"waiting": [entries]}` (same fields as above) over https, and may add
-  `"active": n`, the player's unfinished games there: at 0 the helper stops asking on the interval, as it does for a
-  key the server refuses (401 or 403, which also empties its list). Of the module's report and the server's last
+  `"active": n`, the player's unfinished games there: at 0 with nothing waiting, the helper stops asking on the
+  interval until the module writes its source file again (at most once a minute) or Refresh; so it does for a key the
+  server refuses (401 or 403, which also empties its list). Of the module's report and the server's last
   answer, the newer counts.
 - `refresh`: the helper asks the source's server at its next look (within 20 seconds), whatever the interval. The
   helper itself asks every server at once when it starts and from its **Refresh** menu item. `serverWorks` says

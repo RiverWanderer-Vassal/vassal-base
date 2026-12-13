@@ -5,12 +5,20 @@ What each release asks of the cores that copy it. Newest first.
 ## v0.13.0: the badge asks the service while every module is closed
 - `TurnBased.badge`: signed in with Discord, the helper gets one read-only key per computer and asks the service for
   every module's waiting turn-based games at once (source `turnbased`, `GET /players/waiting`): every five minutes
-  while the player has unfinished games, at the helper's start and from its new **Refresh** item, and when a module
+  while the player has unfinished games, at the helper's start and from its **Refresh** item (v0.12.10), and when a module
   starts or a move is made. Not signed in, the module reports the open game itself, as before. Needs fairplay-service
   with `/players/waiting` (migration 0014); with an older service nothing changes.
-- `vbase.pending`: `Pending.refresh(source)`, `Pending.serverWorks(source)`; a server's `active: 0` or a refused key
-  stops the interval asks until a refresh. Helper version 0.13.0.
+- `vbase.pending`: `Pending.refresh(source)` (the server is asked at the helper's next look, whatever its interval),
+  `Pending.serverWorks(source)`; a refused key (401 or 403) empties its list and gets no timed checks until a new key or
+  Refresh. Helper version 0.13.0.
 - **Both cores:** sync; nothing else.
+
+## v0.12.10: Refresh, and servers asked at once on start
+- `vbase.pending`: the helper asks every game server as it starts and from its menu's new Refresh item, whatever the
+  source's interval says. When a server's answer has `active: 0` (no unfinished games there) and nothing waiting, that
+  source gets no timed checks until its module writes its source file again (starts) or Refresh; otherwise its interval
+  (five minutes from rooms) as before. Helper version 0.12.10.
+- **Both cores:** nothing required. Servers may add `active` (count of the player's unfinished games) to their answer.
 
 ## v0.12.9: the mark in full colour always
 - `vbase.pending`: the helper's menu bar mark is no longer faded when no games wait (it also starts and finds Vassal);

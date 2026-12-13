@@ -93,38 +93,50 @@ public final class PendingTest {
     Pending.report("ccn", "CCN", Collections.emptyList());   // the module, open later, knows better
     expect("a newer module report wins over the server's answer", new Collector(pf, fetch).collect(later + 62_000, false), "[]");
 
-    // refreshes: a module asks (Pending.refresh), the helper starts or the player presses Refresh (refreshNow)
-    answer[0] = "{\"waiting\": [{\"id\": \"r7\", \"game\": \"CCN\", \"since\": 5}], \"active\": 1}";
-    final Collector rc = new Collector(pf, fetch);
-    final long t1 = later + 63_000;
-    rc.collect(t1, true);
-    expect("not due yet: not asked", asked[0], 2);
-    Pending.clock = () -> t1 + 1;
-    Pending.refresh("ccn");
-    rc.collect(t1 + 2, true);
-    expect("a module's refresh asks at once", asked[0], 3);
+    // asked at once as the helper starts and on Refresh; no timed checks while the player has no unfinished games there,
+    // until the module starts again (writes its file) (Mark, 13 Dec 2026)
+    final java.nio.file.attribute.FileTime w0 = java.nio.file.attribute.FileTime.fromMillis(1_000L);
+    Files.setLastModifiedTime(Pending.file("ccn"), w0);
     answer[0] = "{\"waiting\": [], \"active\": 0}";
-    rc.refreshNow();
-    rc.collect(t1 + 3, true);
-    expect("Refresh asks at once", asked[0], 4);
-    rc.collect(t1 + 10 * 60_000, true);
-    expect("no unfinished games: not asked on the interval", asked[0], 4);
-    rc.refreshNow();
-    rc.collect(t1 + 10 * 60_000 + 1, true);
-    expect("but asked on Refresh", asked[0], 5);
+    asked[0] = 0;
+    sc.askAll = true;
+    sc.collect(later + 63_000, true);
+    expect("asked at once on start or Refresh", asked[0], 1);
+    expect("askAll cleared after the pass", sc.askAll, false);
+    sc.collect(later + 63_000 + 3_600_000, true);
+    expect("no unfinished games: no timed checks", asked[0], 1);
+    Files.setLastModifiedTime(Pending.file("ccn"), java.nio.file.attribute.FileTime.fromMillis(later + 63_000 + 3_700_000));
+    sc.collect(later + 63_000 + 3_710_000, true);
+    expect("asked again once the module starts", asked[0], 2);
+    sc.askAll = true;
+    sc.collect(later + 63_000 + 3_720_000, true);
+    expect("Refresh asks even an idle one", asked[0], 3);
+    answer[0] = "{\"waiting\": [], \"active\": 2}";
+    sc.askAll = true;
+    sc.collect(later + 63_000 + 3_730_000, true);
+    sc.collect(later + 63_000 + 3_730_000 + 300_000, true);
+    expect("unfinished games: asked every interval again", asked[0], 5);
+    // a module asks now (Pending.refresh: it started, a move was made), whatever the interval
+    final long t2 = later + 63_000 + 3_730_000 + 300_000;
+    sc.collect(t2 + 10_000, true);
+    expect("not due: not asked", asked[0], 5);
+    Pending.clock = () -> t2 + 20_000;
+    Pending.refresh("ccn");
+    sc.collect(t2 + 21_000, true);
+    expect("a module's refresh asks at once", asked[0], 6);
     expect("the key works", Pending.serverWorks("ccn"), true);
+    // a refused key (signed out, replaced): an empty list, no timed checks, and the module gives a new key
     final Collector.Fetch refuse = (u, h) -> { asked[0]++; throw new IOException("HTTP 401"); };
     final Collector kc = new Collector(pf, refuse);
-    kc.refreshNow();
-    got = kc.collect(t1 + 11 * 60_000, true);
-    expect("a refused key lists nothing", got, "[]");
+    kc.askAll = true;
+    expect("a refused key lists nothing", kc.collect(t2 + 30_000, true), "[]");
     expect("and the module knows to give a new key", Pending.serverWorks("ccn"), false);
-    kc.collect(t1 + 30 * 60_000, true);
-    expect("a refused key is not asked on the interval", asked[0], 6);
-    Pending.clock = () -> t1 + 31 * 60_000;
+    kc.collect(t2 + 30_000 + 3_600_000, true);
+    expect("a refused key gets no timed checks", asked[0], 7);
+    Pending.clock = () -> t2 + 3_700_000;
     Pending.server("ccn", "CCN", "https://example.invalid/waiting", 300, Map.of("X-Player", "tok"));
-    new Collector(pf, fetch).collect(t1 + 31 * 60_000 + 1, true);
-    expect("a new key is asked at once", asked[0], 7);
+    new Collector(pf, fetch).collect(t2 + 3_700_001, true);
+    expect("a new key is asked at once", asked[0], 8);
     expect("and works", Pending.serverWorks("ccn"), true);
 
     Pending.remove("ccn");

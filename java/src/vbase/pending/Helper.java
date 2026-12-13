@@ -88,7 +88,7 @@ public final class Helper {
       return;
     }
     collector = new Collector(folder);
-    collector.refreshNow();   // at start, every game server is asked at once (Mark, 13 Dec 2026)
+    collector.askAll = true;   // every server at once as the helper starts (Mark, 13 Dec 2026)
     updates = new Updates(folder, Collector::httpGet);
     settings = new Settings(folder).load();
     EventQueue.invokeAndWait(() -> {
@@ -234,12 +234,6 @@ public final class Helper {
       else mi.addActionListener(e -> openGame(i.entry.open, i.entry.since));
       menu.add(mi);
     }
-    final MenuItem refresh = new MenuItem("Refresh");
-    refresh.addActionListener(e -> {
-      collector.refreshNow();
-      if (ticker != null) ticker.schedule(() -> tick(heldLock), 0, TimeUnit.SECONDS);
-    });
-    menu.add(refresh);
     if (!v.problems.isEmpty()) {
       menu.addSeparator();
       for (String p : v.problems) {
@@ -286,6 +280,9 @@ public final class Helper {
     if (other.getItemCount() > 0) menu.add(other);
     if (devs.getItemCount() > 0) menu.add(devs);
     menu.add(settingsMenu(v));
+    final MenuItem refresh = new MenuItem("Refresh");
+    refresh.addActionListener(e -> refreshNow());
+    menu.add(refresh);
     menu.addSeparator();
     final MenuItem quit = new MenuItem("Quit");
     quit.addActionListener(e -> {
@@ -460,6 +457,13 @@ public final class Helper {
     }
     stranded.keySet().retainAll(still);
     return closed;
+  }
+
+  /** The menu's Refresh: every game server, the folders and the running Vassals looked at now (Mark, 13 Dec 2026). */
+  static void refreshNow() {
+    log("refresh from the menu");
+    if (collector != null) collector.askAll = true;
+    if (ticker != null) ticker.execute(() -> tick(heldLock));
   }
 
   /** An item that starts a copy's Module Manager; greyed out while that copy runs (Mark, 9 Dec 2026). */
