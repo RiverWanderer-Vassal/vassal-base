@@ -2,7 +2,16 @@
 
 What each release asks of the cores that copy it. Newest first.
 
-## v0.16.0: the module's icon and the pending-moves helper on Windows and Linux
+## v0.17.0: "Settings" on recent Macs
+- New `vbase.ui.Settings`: `name()` is "Settings" on macOS 13 and later (the application menu's item there), else
+  "Preferences"; `where()` is "Settings (Cmd+,)" / "Preferences (Cmd+,)" on a Mac, "File > Preferences" elsewhere.
+- Player text that pointed to Preferences now uses it: the badge's question and no-tray note, the Privacy page, the
+  Dock-name note. `fair.why.off` now reads "Fair Play is turned off on this player's computer" (it describes the other
+  player's computer, whatever its system).
+- **Both cores:** sync, list `vbase/ui/Settings.java` as a core file, and use `Settings.where()` in their own player
+  text that names Preferences (vassal-module-core: `vmcore.GameLogs`).
+
+: the module's icon and the pending-moves helper on Windows and Linux
 - `vbase.vassalfix`: on Windows and Linux the module's tile (the Mac Dock's) is set on the Player window and every
   window the module opens after it, at 16 to 256 px, so the taskbar, dock, Alt-Tab and title bars show the module, not
   Vassal (`ModuleIcon.windowIcons`, `setWindowIcons`). Nothing to call: `VassalFix.install` does it.
