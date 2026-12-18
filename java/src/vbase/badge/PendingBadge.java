@@ -61,10 +61,10 @@ public final class PendingBadge {
     ENGLISH.put("badge.ask", "Show the games waiting for your move in the menu bar (Mac) or system tray?\n\n"
       + "A small helper starts at login and counts your waiting games, from this module and any other that uses it,\n"
       + "and says when a new version of {0} is out. It sends nothing about you.\n"
-      + "You can change this in Preferences, and stop the helper from its own menu.");
+      + "You can change this in " + vbase.ui.Settings.where() + ", and stop the helper from its own menu.");
     ENGLISH.put("badge.noTray", "This desktop has no system tray, so the waiting-games helper cannot show here.\n\n"
       + "Many Linux desktops have one; on GNOME it takes the AppIndicator extension. Once your desktop has a tray,\n"
-      + "turn this on again in Preferences.");
+      + "turn this on again in " + vbase.ui.Settings.where() + ".");
   }
 
   /** Tests set this: whether the system has a tray (else the real answer; under test, yes). */
