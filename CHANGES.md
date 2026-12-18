@@ -2,6 +2,18 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.16.0: the module's icon and the pending-moves helper on Windows and Linux
+- `vbase.vassalfix`: on Windows and Linux the module's tile (the Mac Dock's) is set on the Player window and every
+  window the module opens after it, at 16 to 256 px, so the taskbar, dock, Alt-Tab and title bars show the module, not
+  Vassal (`ModuleIcon.windowIcons`, `setWindowIcons`). Nothing to call: `VassalFix.install` does it.
+- `vbase.pending` (helper 0.16.0): a square tray mark at the tray's size on Windows and Linux (the 22 px menu bar
+  picture was cut off in a 16 px Windows tray); "Open Vassal" also finds `/usr/share/vassal` (.deb, .rpm) and Vassal's
+  Flatpak (started with `flatpak run`); inside the Flatpak the pending folders and autostart use the player's real
+  folders, and start at login goes through `flatpak run`.
+- `vbase.badge`: on a Linux desktop with no tray the badge is not offered (no question, no install); turning it on
+  says why and turns it back off.
+- **Both cores:** sync; nothing else. Windows and Linux desktop runs still to do (docs/pending-moves.md).
+
 ## v0.15.0: the About pattern
 - New `vbase.about` (docs/about.md): `About.show` (picture, heading, three notice lines with the policy linked,
   Credits, Find a copy, Licence, Privacy, Close, Vassal badge; wraps; one at a time), `Box` and `Picture` (box covers

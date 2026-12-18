@@ -33,6 +33,15 @@ public final class PendingTest {
     System.out.println((ok ? "ok   " : "FAIL ") + what + ": " + got + (ok ? "" : "   (want " + want + ")"));
   }
 
+  /** A Vengine.jar with only its git.properties, as a Vassal build has. */
+  static void writeEngine(Path jar, String version) throws java.io.IOException {
+    try (java.util.jar.JarOutputStream jo = new java.util.jar.JarOutputStream(Files.newOutputStream(jar), new java.util.jar.Manifest())) {
+      jo.putNextEntry(new java.util.jar.JarEntry("git.properties"));
+      jo.write(("git.version=" + version + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      jo.closeEntry();
+    }
+  }
+
   public static void main(String[] args) throws Exception {
     final Path tmp = Files.createTempDirectory("pending-test");
     final Path pf = tmp.resolve("pending");
@@ -356,6 +365,29 @@ public final class PendingTest {
     Files.createDirectories(progFiles.resolve("VASSAL-3.6.0"));   // uninstalled: no VASSAL.exe
     expect("Windows copies", Installs.find(Arrays.asList(progFiles), "win"), "[Vassal 3.8.4, Vassal 3.7.12]");
 
+    // Linux: tarballs in home and /opt, the distribution packages' /usr/share/vassal (its version from Vengine.jar), Flatpak
+    final Path usrShare = tmp.resolve("usr-share");
+    Files.createDirectories(usrShare.resolve("vassal").resolve("lib"));
+    Files.write(usrShare.resolve("vassal").resolve("VASSAL.sh"), new byte[1]);
+    writeEngine(usrShare.resolve("vassal").resolve("lib").resolve("Vengine.jar"), "3.8.3");
+    Files.createDirectories(usrShare.resolve("VASSAL-3.8.4"));
+    Files.write(usrShare.resolve("VASSAL-3.8.4").resolve("VASSAL.sh"), new byte[1]);
+    expect("Linux copies: a package's version from its Vengine.jar", Installs.find(Arrays.asList(usrShare), "other"), "[Vassal 3.8.4, Vassal 3.8.3]");
+    final Path fpBase = tmp.resolve("flatpak-app");
+    final Path fpFiles = Files.createDirectories(fpBase.resolve(Installs.FLATPAK_ID).resolve("current").resolve("active").resolve("files").resolve("lib")).getParent();
+    Files.write(fpFiles.resolve("VASSAL.sh"), new byte[1]);
+    writeEngine(fpFiles.resolve("lib").resolve("Vengine.jar"), "3.8.4");
+    final Installs.Copy fp = Installs.flatpak(fpBase);
+    expect("a Flatpak copy is found, with its version", fp == null ? null : fp.label() + " " + fp.flatpak, "Vassal 3.8.4 (Flatpak) " + Installs.FLATPAK_ID);
+    expect("no Flatpak, none", Installs.flatpak(tmp.resolve("no-flatpak")), null);
+    final List<Installs.Copy> fps = new ArrayList<>(Arrays.asList(fp));
+    Installs.markRunning(fps, Arrays.<String[]>asList(new String[] {"/app/jre/bin/java",
+      "/app/jre/bin/java -cp /app/lib/Vengine.jar VASSAL.launch.ModuleManager", "4242"}), "other");
+    expect("a Flatpak's Module Manager is seen running (its processes see /app)", fp.running + " " + fp.managers, "true [4242]");
+    expect("from a Flatpak, the helper starts at login through flatpak run",
+      String.join(" ", Install.flatpakCommand(Path.of("/home/p/.local/share/Vassal Modules/pending-helper/h.jar"))),
+      "/usr/bin/flatpak run --command=java " + Installs.FLATPAK_ID + " -Xmx64m -jar /home/p/.local/share/Vassal Modules/pending-helper/h.jar");
+
     // a copy whose Module Manager runs is marked (the helper greys out its Open item)
     final List<Installs.Copy> macs = Installs.find(Arrays.asList(apps), "mac");
     final String a384 = apps.resolve("VASSAL.app").toString();
@@ -467,6 +499,19 @@ public final class PendingTest {
     expect("updates only: a red pill", Integer.toHexString(Helper.draw(0, true, 2).getRGB(25, 11)).startsWith("ffd6"), true);
     expect("wide counts widen the picture", Helper.draw(1, 1).getWidth() + "/" + Helper.draw(12, 1).getWidth() + "/" + Helper.draw(120, 1).getWidth(), "22/25/29");
     expect("the logo is drawn", (waiting.getRGB(22, 30) >>> 24) > 0, true);
+    // Windows and Linux: a square mark at the tray's size, the count on a pill over its top right
+    expect("square tray marks at the tray's size", Helper.drawSquare(3, false, 16).getWidth() + "x" + Helper.drawSquare(3, false, 16).getHeight()
+      + " " + Helper.drawSquare(120, false, 24).getWidth() + "x" + Helper.drawSquare(120, false, 24).getHeight(), "16x16 24x24");
+    expect("a square mark shows one digit or 9+", Arrays.asList(Helper.squarePillText(3, false), Helper.squarePillText(12, false),
+      Helper.squarePillText(0, true), Helper.squarePillText(0, false)), Arrays.asList("3", "9+", "!", null));
+    final java.awt.image.BufferedImage sq = Helper.drawSquare(2, false, 32);
+    expect("square mark: red pill top right", Integer.toHexString(sq.getRGB(28, 6)).startsWith("ffd6"), true);
+    expect("square mark with none waiting: no pill", !Integer.toHexString(Helper.drawSquare(0, false, 32).getRGB(28, 6)).startsWith("ffd6"), true);
+    Helper.traySize = 0;
+    expect("on a Mac the menu bar picture as before", Helper.trayImage(2, false).getWidth(null), 22);
+    Helper.traySize = 16;
+    expect("elsewhere square at the tray's size", Helper.trayImage(2, false).getWidth(null) + "x" + Helper.trayImage(2, false).getHeight(null), "16x16");
+    Helper.traySize = 0;
 
     // the jar a module installs: every class of the package, and they load from it alone
     if (args.length > 0) {

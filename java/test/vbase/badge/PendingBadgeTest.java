@@ -51,6 +51,11 @@ public final class PendingBadgeTest {
 
     expect("the question names the module", b.t("badge.ask", "Test Game").contains("new version of Test Game"), true);
     expect("the preference reads in English", b.t("badge.pref").startsWith("Show my waiting games"), true);
+    expect("under test the tray is taken as there", PendingBadge.trayAvailable(), true);
+    PendingBadge.trayOverride = false;
+    expect("a desktop with no tray: the helper is not offered", PendingBadge.trayAvailable(), false);
+    PendingBadge.trayOverride = null;
+    expect("and the player is told why", b.t("badge.noTray").contains("no system tray"), true);
     vbase.room.TurnBased.badge(null, null);
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
     System.exit(fails > 0 ? 1 : 0);
