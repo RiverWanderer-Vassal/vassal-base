@@ -24,6 +24,17 @@ and marked `VASSAL FIX, TO BE REMOVED`, with the Vassal pull request it stands i
     badge. A nearly square picture fills the tile; any other is shown whole over a blurred copy of itself, so a
     box cover's title is never cut. A module with no About picture, or only a copy of Vassal's splash, gets a tile
     of game pieces in a colour of its own (the same every time).
+  - **The module's icon on Windows and Linux** (Mark, 2026-12-18: "make the vassal icons (Mac Doc) and Vassal+ tools
+    cross-platform"): those systems take the taskbar's, the dock's, Alt-Tab's and the title bar's icon from each
+    window, not from a Dock call, so the same tile is set on the Player window and on every window the module opens
+    after it, at 16 to 256 px (the sizes Windows and Linux ask for at 100% to 200% scaling), cropped to the tile's edge
+    (no Apple grid margin) and with Vassal's badge from 32 px up (below that it is a smudge). Each module has its own
+    Player, so every window there is the module's.
+  - **What stays Mac only, and why:** the module's name in the Dock (below). On Windows the taskbar already shows the
+    window's title, which is the module's name; all Vassal windows share one taskbar group there, which only native
+    code could change. On Linux a dock groups windows by Java's class name ("VASSAL-launch-Player" for every module);
+    stock Java gives a module no way to change it, so every module shares one dock entry (each window shows the
+    module's own icon). On both, an extension's or save's file icon is the Vassal installer's.
   - **The module's name, not "java", in the Mac Dock** (Mark, 2026-12-08: "self-launching modules might be the answer
     here, as it seems that the Vassal Module Manager - as it stands - is what is obstructing resolution"). The Dock
     labels a Player by its program file, java, whatever `-Xdock:name` says (checked on Mark's iMac). So the Player

@@ -8,6 +8,11 @@ The mark is the Vassal Plus icon (art/vassal-plus): faded when nothing waits, br
 red pill on its right when games wait, at the smallest size where the number still reads (9 point bold); two digits
 and "99+" widen it ([preview](pending-moves-icon.png)). The tooltip and the menu say the same in words.
 
+On Windows and Linux the tray is square and small (16 to 24 points), so the mark is drawn square at the tray's own
+size (`SystemTray.getTrayIconSize`, with 1.25x, 1.5x and 2x copies for scaled screens): the icon fills it and the
+pill sits over its top right, with one digit or "9+" (Mark, 18 Dec 2026: cross-platform). The tooltip and menu
+give the exact count. On Windows the menu opens with a right click, as AWT tray icons do.
+
 The menu also starts Vassal: "Open Vassal x.y.z" is the newest published release installed, "Open another Vassal"
 lists other releases, and "Open a Vassal dev build" lists builds from source (a `-SNAPSHOT` library named in
 Vengine.jar, or a version with more than numbers). A copy whose Module Manager is running is greyed out. The Vassal
@@ -22,6 +27,15 @@ installs it; a module carrying a newer helper updates it (the running helper res
 | pending folder (`Pending.folder()`) | `~/Library/Application Support/Vassal Modules/pending` | `%APPDATA%\Vassal Modules\pending` | `~/.local/share/Vassal Modules/pending` |
 | helper jar (`Install.dir()`) | `.../Vassal Modules/pending-helper/vassal-pending-helper.jar` | same under `%APPDATA%` | same under `~/.local/share` |
 | start at login | `~/Library/LaunchAgents/vbase.pending-helper.plist` | `HKCU\...\Run`, "Vassal pending moves" | `~/.config/autostart/vassal-pending-helper.desktop` |
+| Vassal copies for "Open Vassal" | `/Applications`, `~/Applications`: `VASSAL*.app` | Program Files, Local AppData: `VASSAL-x.y.z\VASSAL.exe` | `~`, `/opt`: `VASSAL-x.y.z/VASSAL.sh`; `/usr/share/vassal` (.deb, .rpm); Flatpak `org.vassalengine.vassal` (system and user), started with `flatpak run` |
+| "Bring to front" | yes | no (Windows does not let one program raise another's windows) | no (same, on most desktops) |
+
+**Linux desktops with no tray** (plain GNOME, as on Fedora and Debian; Ubuntu's GNOME has one): the helper could
+only quit, so `PendingBadge` neither asks nor installs there, and if the player turns the switch on it says why and
+turns it back off. **Vassal's Flatpak:** inside the sandbox `XDG_DATA_HOME` and `XDG_CONFIG_HOME` are the sandbox's
+own, so the pending folders and the autostart entry use the player's real `~/.local/share` and `~/.config` (the
+Flatpak shares the home folder), and the start at login runs the helper through `flatpak run --command=java
+org.vassalengine.vassal`. Started from a module in the Flatpak, the helper runs in that sandbox until the next login.
 
 The helper runs on the Java the module ran on (Vassal's own), menu bar only on a Mac (no Dock icon). It writes
 `helper.log` in the pending folder.
