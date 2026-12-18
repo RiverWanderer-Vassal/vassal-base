@@ -21,6 +21,7 @@ Vassal's API.
 | `vbase.pending` | Pending moves: modules report the games waiting on the player, and a small helper outside Vassal (shipped inside the modules) shows the count in the menu bar or tray after they close | [docs/pending-moves.md](docs/pending-moves.md) |
 | `vbase.badge` | The pending-moves badge switch for a module: a preference, a question asked once, and the module's line for the helper (`PendingBadge.start`) | [docs/pending-moves.md](docs/pending-moves.md) |
 | `vbase.about` | The About window for a module of a published game: picture with box covers that lift on hover and open the publisher's pages, the heading and notice lines with the policy linked, Credits, Find a copy, Licence, Privacy; the Privacy page built from the module's real features | [docs/about.md](docs/about.md) |
+| `vbase.ui` (map and hands) | The "Vassal+" map buttons at the top right of a map (zoom in, zoom out, whole map, comment) and hand windows placed and sized freely, kept per screen arrangement; `Settings` names Vassal's Preferences per system | [docs/map-and-hands.md](docs/map-and-hands.md) |
 
 Planned, one release at a time: game logs, issue and test reports
 through the report service, module update check ([docs/roadmap.md](docs/roadmap.md)).

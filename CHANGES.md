@@ -2,7 +2,16 @@
 
 What each release asks of the cores that copy it. Newest first.
 
-## v0.17.0: "Settings" on recent Macs
+## v0.18.0: map buttons and hand windows
+- New `vbase.ui.MapButtons` (docs/map-and-hands.md): the "Vassal+" map buttons at the top right of a map, over the map
+  (zoom in, zoom out, the whole map, and an optional comment button).
+- New `vbase.ui.HandWindows`: a hand or private map in its own window opens fitted to its contents the first time, is
+  moved and resized freely, and opens again as the player left it, kept per arrangement of screens and always on a
+  screen.
+- **Both cores:** sync and list `vbase/ui/MapButtons.java`, `vbase/ui/HandWindows.java` as core files. Modules call
+  `MapButtons.add(map, ...)` for each play map and `HandWindows.manage(hand, prefix)` for each hand window.
+
+: "Settings" on recent Macs
 - New `vbase.ui.Settings`: `name()` is "Settings" on macOS 13 and later (the application menu's item there), else
   "Preferences"; `where()` is "Settings (Cmd+,)" / "Preferences (Cmd+,)" on a Mac, "File > Preferences" elsewhere.
 - Player text that pointed to Preferences now uses it: the badge's question and no-tray note, the Privacy page, the
