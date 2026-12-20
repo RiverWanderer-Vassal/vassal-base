@@ -2,6 +2,12 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.19.0: AI rules for standard Vassal modules
+- New `docs/ai-rules/` (rules version 3.0): rules for building and maintaining a standard Vassal module with an AI
+  assistant: the short `AGENTS.md`, the full rules, an advanced GitHub level, `tools/check_module.py`, an issue form and
+  four workflows. A module repository copies the folder's contents; see its README.
+- **Both cores:** nothing to do. No code changed.
+
 ## v0.18.0: map buttons and hand windows
 - New `vbase.ui.MapButtons` (docs/map-and-hands.md): the "Vassal+" map buttons at the top right of a map, over the map
   (zoom in, zoom out, the whole map, and an optional comment button).

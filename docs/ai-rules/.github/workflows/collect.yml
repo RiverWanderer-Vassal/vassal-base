@@ -1,0 +1,53 @@
+# Advanced GitHub integration A4: weekly, list new reports about this module from Vassal's trackers and
+# the module's forum topic in one "Reports to review" issue. It only reads and lists; people decide.
+name: Collect reports
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:   # run by hand; the inputs override the settings below for that run
+    inputs:
+      module_name:
+        description: "Module name to search for (blank: the setting below)"
+        required: false
+      forum_topic:
+        description: "Forum topic id (blank: the setting below)"
+        required: false
+# no checkout and no code from the issue is run; only issues are written
+permissions:
+  issues: write
+env:
+  MODULE_NAME: "Game Name"   # as it appears in error logs and forum titles
+  FORUM_TOPIC: ""            # the module's forum topic id, e.g. 12345 (empty to skip)
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v8
+        env:
+          NAME: ${{ inputs.module_name || env.MODULE_NAME }}
+          TOPIC: ${{ inputs.forum_topic || env.FORUM_TOPIC }}
+        with:
+          script: |
+            const since = new Date(Date.now() - 8 * 864e5).toISOString().slice(0, 10);
+            const lines = [];
+            for (const repo of ["vassalengine/vassal", "vassalengine/modules"]) {
+              const q = `repo:${repo} is:issue "${process.env.NAME}" created:>=${since}`;
+              try {
+                const r = await github.rest.search.issuesAndPullRequests({q, per_page: 50});
+                for (const i of r.data.items) lines.push(`- [${repo}#${i.number}](${i.html_url}) ${i.title}`);
+              } catch (e) { lines.push(`- could not search ${repo}: ${e.message}`); }
+            }
+            if (process.env.TOPIC) {
+              try {
+                const t = await (await fetch(`https://forum.vassalengine.org/t/${process.env.TOPIC}.json`)).json();
+                for (const p of t.post_stream.posts.filter(p => p.created_at >= since))
+                  lines.push(`- [forum post ${p.post_number}](https://forum.vassalengine.org/t/${process.env.TOPIC}/${p.post_number}) by ${p.username}`);
+              } catch (e) { lines.push(`- could not read the forum topic: ${e.message}`); }
+            }
+            if (!lines.length) return;
+            const title = "Reports to review";
+            const open = await github.rest.issues.listForRepo({...context.repo, state: "open", per_page: 100});
+            const found = open.data.find(i => i.title === title);
+            const body = `New since ${since}:\n\n${lines.join("\n")}`;
+            if (found) await github.rest.issues.createComment({...context.repo, issue_number: found.number, body});
+            else await github.rest.issues.create({...context.repo, title, body});

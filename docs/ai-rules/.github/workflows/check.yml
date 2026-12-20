@@ -1,0 +1,32 @@
+# Advanced GitHub integration A1: run the module checks on every pull request and push to main.
+name: Check module
+on:
+  pull_request:
+  push:
+    branches: [main]
+# read-only: safe for pull requests from forks (pull_request, never pull_request_target)
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build this version and, for a pull request, its base
+        run: |
+          mkdir -p builds
+          (cd module && zip -qr -X ../builds/this.vmod . -x '.*' '*/.*' '__MACOSX/*')
+          if [ -n "${{ github.base_ref }}" ] && git worktree add -q ../base "origin/${{ github.base_ref }}" && [ -d ../base/module ]; then
+            (cd ../base/module && zip -qr -X "$GITHUB_WORKSPACE/builds/base.vmod" . -x '.*' '*/.*' '__MACOSX/*')
+          fi
+      - name: Check
+        run: |
+          # set these to the module's own versions (AI/AI-NOTES.md)
+          MIN=3.8.0; AGREED=3.8.4
+          if [ -f builds/base.vmod ]; then BASE="--baseline builds/base.vmod"; else BASE=""; fi
+          python3 -I tools/check_module.py builds/this.vmod $BASE --min-vassal $MIN --agreed-vassal $AGREED

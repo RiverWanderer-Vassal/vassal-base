@@ -1,0 +1,20 @@
+# Advanced GitHub integration A3: label a new issue from the form's first answer.
+name: Label new issues
+on:
+  issues:
+    types: [opened]
+# no checkout and no code from the issue is run; only issues are written
+permissions:
+  issues: write
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const body = context.payload.issue.body || "";
+            const kinds = {"Something is wrong": "bug", "A feature request": "feature", "A question": "question"};
+            const labels = Object.entries(kinds).filter(([k]) => body.includes(k)).map(([, l]) => l);
+            if (body.includes("Module version")) labels.push("from-player");
+            if (labels.length) await github.rest.issues.addLabels({...context.repo, issue_number: context.issue.number, labels});
