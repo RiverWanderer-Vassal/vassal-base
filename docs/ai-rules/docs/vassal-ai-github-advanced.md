@@ -1,6 +1,6 @@
 # Building a standard Vassal module with AI: advanced GitHub integration (guidance)
 
-**Rules version 3.0** (2026-12-20), the same version as the basic rules. Current version: https://github.com/RiverWanderer-Vassal/vassal-base/tree/main/docs/ai-rules. For module maintainers, not
+**Rules version 3.1** (2026-12-20), the same version as the basic rules. Current version: https://github.com/RiverWanderer-Vassal/vassal-base/tree/main/docs/ai-rules. For module maintainers, not
 players.
 
 The basic rules (`docs/vassal-ai-rules.md`, with `AGENTS.md`) are enough for any module: a git

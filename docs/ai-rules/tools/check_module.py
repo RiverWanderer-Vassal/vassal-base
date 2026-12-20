@@ -5,11 +5,12 @@ Usage:  python3 check_module.py MODULE [--baseline OLD] [--min-vassal 3.8.0] [--
 
 Exit code: 0 no errors, 1 errors found, 2 could not run (bad arguments, missing or unreadable file).
 
-MODULE and OLD are each a .vmod file or an unpacked module folder.
+MODULE and OLD are each a .vmod file or an unpacked module folder. Text copies of setups (tools/vsav.py) are
+looked for in setups/ beside an unpacked module, or in setups/ of the current folder for a .vmod.
 Errors make the exit code 1. These checks prove the files are consistent, not that the module plays:
 only running it in Vassal tests that. Python 3.8+, standard library only. Public domain.
 """
-import argparse, html, os, re, sys, zipfile
+import argparse, html, io, lzma, os, re, sys, zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter
 
@@ -20,10 +21,10 @@ PROTO_RE = re.compile(r"prototype;([^\t\\;]+)")
 BUILTIN = {"StepForward16.gif", "Undo16.gif", "camera.gif", "connect.gif", "counter.gif", "die.gif",
            "globe_selected.gif", "globe_unselected.gif", "overview.gif", "unmoved.gif", "moved.gif",
            "zoom.png", "zoomIn.gif", "zoomOut.gif", "flip.gif", "pencil.gif"}
-RULES_VERSION = "3.0"   # the version of the rules this checker goes with
+RULES_VERSION = "3.1"   # the version of the rules this checker goes with
 JUNK = ("__MACOSX/", ".git/", "Thumbs.db")
 # the AI tooling lives beside module/, never inside the .vmod
-TOOLING = {"AGENTS.md", "CLAUDE.md", "docs/vassal-ai-rules.md", "tools/check_module.py"}
+TOOLING = {"AGENTS.md", "CLAUDE.md", "docs/vassal-ai-rules.md", "tools/check_module.py", "tools/vsav.py"}
 
 class Module:
     def __init__(self, path):
@@ -49,6 +50,17 @@ class Module:
 def version_tuple(v):
     """Natural sort key: 1.10 > 1.9, 2.0c > 2.0b, 1.6-a04 > 1.6-a03."""
     return tuple((0, int(x), "") if x.isdigit() else (1, 0, x.lower()) for x in re.findall(r"\d+|[A-Za-z]+", v or ""))
+
+def saved_game(raw):
+    """A .vsav's savedGame entry as text: XZ-compressed (Vassal 3.8 and later) or obfuscated (earlier:
+    !VCSK, a key byte, each byte XOR key, in hex)."""
+    if raw.startswith(b"\xfd7zXZ\x00"):
+        return lzma.decompress(raw).decode("utf-8")
+    if raw.startswith(b"!VCSK"):
+        body = raw[5:].strip()
+        key = int(body[:2], 16)
+        raw = bytes(int(body[i:i + 2], 16) ^ key for i in range(2, len(body), 2))
+    return raw.decode("utf-8")
 
 def tags(root):
     return {el.tag for el in root.iter()}
@@ -79,7 +91,7 @@ def main():
     if "moduledata" not in m.names:
         errors.append("no moduledata at the top level")
     junk = [n for n in m.names if any(n.startswith(j) or ("/" + j) in "/" + n for j in JUNK)
-            or os.path.basename(n).startswith(".") or n in TOOLING or n.startswith("builds/")]
+            or os.path.basename(n).startswith(".") or n in TOOLING or n.startswith(("builds/", "setups/"))]
     if junk:
         old_junk = base is not None and all(n in base.names for n in junk)
         (warns if old_junk else errors).append(f"stray files in the module{' (already in the baseline)' if old_junk else ''}: "
@@ -220,11 +232,40 @@ def main():
         if gone:
             warns.append(f"{len(gone)} piece id(s) from the baseline are gone (deleted or renumbered?), e.g. {gone[0]} '{old[gone[0]]}'")
 
-    # 6. Setups
+    # 6. Setups: present, readable, in line with the module, text copies current (full rules, section 4)
+    def piece_defs(r):
+        return sorted(ET.tostring(el, encoding="unicode") for el in r.iter()
+                      if el.tag.endswith("PieceSlot") or el.tag.endswith("PrototypeDefinition"))
+    pieces_changed = base_root is not None and piece_defs(root) != piece_defs(base_root)
+    # text copies of setups: setups/ beside an unpacked module, or in the current folder (the repository's top) for a .vmod
+    text_dir = os.path.join(os.path.dirname(os.path.abspath(a.module)), "setups") if not m.is_zip else os.path.abspath("setups")
     for el in root.iter():
         if el.tag.endswith("PredefinedSetup") and el.get("file") and el.get("useFile", "true") == "true":
-            if el.get("file") not in m.names:
-                errors.append(f"pre-defined setup '{el.get('name')}' names a file not in the module: {el.get('file')}")
+            f, name = el.get("file"), el.get("name")
+            if f not in m.names:
+                errors.append(f"pre-defined setup '{name}' names a file not in the module: {f}")
+                continue
+            raw = m.read(f)
+            try:
+                with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                    game = saved_game(z.read("savedGame"))
+                    smd = ET.fromstring(z.read("moduledata")) if "moduledata" in z.namelist() else None
+            except (zipfile.BadZipFile, KeyError, ValueError, UnicodeDecodeError, ET.ParseError, lzma.LZMAError) as ex:
+                errors.append(f"pre-defined setup '{name}' ({f}) can't be read as a Vassal saved game: {ex}")
+                continue
+            sv = smd.findtext("version") if smd is not None else None
+            if sv and version_tuple(sv) < version_tuple(root.get("version")):
+                same = base is not None and f in base.names and base.read(f) == raw
+                if pieces_changed and same:
+                    warns.append(f"pieces or prototypes changed but setup '{name}' was not refreshed (saved with module {sv}): "
+                                 "Refresh Predefined Setups, then check it")
+                else:
+                    info.append(f"setup '{name}' was saved with module {sv}")
+            copy = os.path.join(text_dir, f + ".txt") if text_dir else None
+            if copy and os.path.isfile(copy):
+                with open(copy, encoding="utf-8", newline="") as t:
+                    if t.read().replace("\x1b\n", "\x1b") != game:
+                        errors.append(f"setups/{f}.txt does not match {f}: decode the setup again (tools/vsav.py)")
 
     for el in root.iter():  # help files kept in the module (web links and Vassal's own pages are not)
         for attr in ("pdfFile", "logfile"):

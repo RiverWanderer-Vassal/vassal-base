@@ -2,6 +2,14 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.20.0: AI guidance 3.1, saved games and setups
+- `docs/ai-rules/` version 3.1: an AI may edit pre-defined setups and saved games to keep them in line with the
+  module, through the new `tools/vsav.py` (a `.vsav` as text and back, XZ or older obfuscated form) with a text copy
+  in `setups/`, so each change is a diff; then the save is opened in Vassal. `tools/check_module.py` checks setups
+  read as saved games, flags a setup not refreshed when pieces changed, and fails when a text copy differs. Link to
+  a worked example repository.
+- **Both cores:** nothing to do. No code changed.
+
 ## v0.19.0: guidance for building standard Vassal modules with AI
 - New `docs/ai-rules/` (version 3.0): guidance for building and maintaining a standard Vassal module with an AI
   assistant: the short `AGENTS.md`, the full rules, an advanced GitHub level, `tools/check_module.py`, an issue form and

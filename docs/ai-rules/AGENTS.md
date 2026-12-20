@@ -1,6 +1,6 @@
 # AI rules for this Vassal module
 
-Rules version 3.0 (2026-12-20), basic level; for module maintainers, not players. Also `CLAUDE.md`.
+Rules version 3.1 (2026-12-20), basic level; for module maintainers, not players. Also `CLAUDE.md`.
 Current rules: https://github.com/RiverWanderer-Vassal/vassal-base/tree/main/docs/ai-rules
 Full rules: `docs/vassal-ai-rules.md` (they win; read sections 0-3 before your first change).
 Advanced GitHub integration, if used: `docs/vassal-ai-github-advanced.md`. How Vassal works:
@@ -46,7 +46,10 @@ editor, and the reasons recorded with the module.
 - Expressions: BeanShell in `{...}`; `$Name$` in message formats, and inside BeanShell only in Property
   Match Expressions. Use only what the Expression Builder offers.
 - Bulk work from checked data by a script kept in git, not by hand.
-- Don't write or edit `.vsav` files. The person saves setups in Vassal.
+- **Setups and saved games** (`.vsav`): keep them in line with the module. First Vassal's Refresh
+  Predefined Setups or Refresh Counters; edit one directly only through `tools/vsav.py`, with its text copy
+  in `setups/` committed before and after each change, then have it opened and checked in Vassal (full
+  rules, section 4). A player's save: work on a copy, never upload it.
 - Bump the version in `buildFile.xml` and `moduledata`, and add a changelog line, for every build handed over.
 - Keep `module/AI/AI-NOTES.md` up to date (full rules, section 2): it travels inside the .vmod with this
   module's rules version, conventions, rulings and open oddities. Maintenance follows the current rules.
