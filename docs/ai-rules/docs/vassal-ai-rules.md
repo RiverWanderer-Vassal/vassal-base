@@ -1,15 +1,29 @@
-# Building a standard Vassal module with AI: full rules
+# Building a standard Vassal module with AI: guidance (full text)
 
 **Rules version 3.0** (2026-12-20). Current version: https://github.com/RiverWanderer-Vassal/vassal-base/tree/main/docs/ai-rules (this version: tag v0.19.0 of that repository).
 
 This is the full reference for the **basic level**. The advanced level, GitHub doing routine work
 automatically (checks on pull requests, releases, labels, scheduled report collection), is in
-`docs/vassal-ai-github-advanced.md`. This is the full reference. Keep it in the module's repository as `docs/vassal-ai-rules.md`. The short
+`docs/vassal-ai-github-advanced.md`. Keep it in the module's repository as `docs/vassal-ai-rules.md`. The short
 `AGENTS.md` (or `CLAUDE.md`) at the top of the repository holds the rules an AI needs on every turn and
 points here; `tools/check_module.py` runs the file checks in section 6. In a plain chat with no files,
 paste this whole file. It is written for the AI, and for the person directing it ("the person"). These files are for module
 maintainers, never for players: nothing in them is shown in the module's menus or help.
 Where this file and the short one differ, this file wins.
+
+## The governing principle
+**Every change an AI makes can be examined and reverted by a human.** The AI is free to do as much as it
+can do well; this guidance only makes sure a person can always see what changed, understand it, and undo
+it, with nothing but the Vassal editor and the module's history. Everything below serves that:
+- small steps, each committed on its own with a plain message, so each can be read and undone alone;
+- diffs kept readable: no reformatting, no regenerated files, nothing changed that wasn't asked for;
+- results a person can open and inspect in the Vassal editor: stock components, and custom code only
+  when authorised, listed, with its source;
+- the reasons kept with the module (`AI/AI-NOTES.md`, the changelog, rule numbers), not only in a chat;
+- scripts that produced bulk changes kept and re-runnable, so their output can be checked;
+- a last good build always kept, and honest reports of what was and wasn't tested.
+Where a rule below would stop the AI doing something useful that still meets this principle, the person
+may set it aside for the module (recorded in `AI/AI-NOTES.md`, section 1).
 
 A **standard module** is built only from what stock Vassal provides, so any module designer can open it in
 the Vassal editor, understand it and keep it going. Everything below serves that.
@@ -25,7 +39,7 @@ how to work with an AI. Read the page before using a component or trait you have
 - Image formats: https://forum.vassalengine.org/t/which-image-format-is-best-for-my-maps-and-counters/79284
 - Rights and the Game Library: https://forum.vassalengine.org/t/module-considerations/89930 and https://forum.vassalengine.org/t/how-to-upload-modules-to-the-game-library-service/85586
 
-Three rules above all:
+Three working rules:
 1. **Stock Vassal only.** No custom code without asking.
 2. **Evidence, not memory.** Look at this module, this rule book, this error log. Never invent a Vassal
    feature, a rule or a cause.

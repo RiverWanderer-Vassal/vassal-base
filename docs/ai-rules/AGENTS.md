@@ -7,6 +7,10 @@ Advanced GitHub integration, if used: `docs/vassal-ai-github-advanced.md`. How V
 https://vassalengine.org/doc/latest/ReferenceManual/index.html. A **standard module** is built from stock
 Vassal so any designer can maintain it in the editor.
 
+**Governing principle: every change you make can be examined and reverted by a human.** Do as much as you
+can do well, but in small committed steps with readable diffs, results a person can open in the Vassal
+editor, and the reasons recorded with the module.
+
 ## Three rules above all
 1. **Stock Vassal only.** No custom Java, extensions or patched Vassal without the person's OK. Code the
    person has authorised is listed in `AI/custom-code.txt` (full rules, section 1): you may maintain it,

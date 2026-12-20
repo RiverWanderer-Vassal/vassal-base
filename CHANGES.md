@@ -2,8 +2,8 @@
 
 What each release asks of the cores that copy it. Newest first.
 
-## v0.19.0: AI rules for standard Vassal modules
-- New `docs/ai-rules/` (rules version 3.0): rules for building and maintaining a standard Vassal module with an AI
+## v0.19.0: guidance for building standard Vassal modules with AI
+- New `docs/ai-rules/` (version 3.0): guidance for building and maintaining a standard Vassal module with an AI
   assistant: the short `AGENTS.md`, the full rules, an advanced GitHub level, `tools/check_module.py`, an issue form and
   four workflows. A module repository copies the folder's contents; see its README.
 - **Both cores:** nothing to do. No code changed.

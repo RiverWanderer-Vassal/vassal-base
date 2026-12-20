@@ -1,7 +1,10 @@
-# AI rules for building standard Vassal modules
+# Guidance for building standard Vassal modules with AI
 
-Rules for building and maintaining a **standard Vassal module** (stock Vassal, maintainable by any designer
-in the Vassal editor) with an AI assistant. For module maintainers, not players. Rules version 3.0
+Guidance for building and maintaining a **standard Vassal module** (stock Vassal, maintainable by any
+designer in the Vassal editor) with an AI assistant. Its governing principle: **every change an AI makes
+can be examined and reverted by a human**, with nothing but the Vassal editor and the module's history.
+It doesn't limit what the AI does; it keeps the result open to people. The module it produces needs no
+AI, Java, git or Python to maintain; those only help. For module maintainers, not players. Rules version 3.0
 (2026-12-20); each vassal-base release tag fixes a version, and `main` holds the current one.
 
 ## Use
