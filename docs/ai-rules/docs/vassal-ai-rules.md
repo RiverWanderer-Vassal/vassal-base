@@ -1,6 +1,6 @@
 # Building a standard Vassal module with AI: guidance (full text)
 
-**Rules version 3.0** (2026-12-20). Current version: https://github.com/RiverWanderer-Vassal/vassal-base/tree/main/docs/ai-rules (this version: tag v0.19.0 of that repository).
+**Rules version 3.1** (2026-12-20). Current version: https://github.com/RiverWanderer-Vassal/vassal-base/tree/main/docs/ai-rules (this version: tag v0.20.0 of that repository).
 
 This is the full reference for the **basic level**. The advanced level, GitHub doing routine work
 automatically (checks on pull requests, releases, labels, scheduled report collection), is in
@@ -133,6 +133,8 @@ send back what Vassal saved.
   docs/vassal-ai-rules.md     these rules
   docs/                   the unit list, the oddities list, the changelog's working notes
   tools/check_module.py   the checks in section 6; any bulk-work scripts beside it
+  tools/vsav.py           saved games and setups as text and back (section 4)
+  setups/                 a text copy of each pre-defined setup you have edited (section 4)
   .github/ISSUE_TEMPLATE/ the issue form for Help > Report an issue (section 11)
   .gitignore              builds/
   builds/                 versioned .vmod builds, not in git
@@ -148,7 +150,8 @@ send back what Vassal saved.
 - Write each build to a **new, versioned file name**. Never overwrite the last good build, or a module that
   is open in Vassal.
 - When the person saves the module in the editor, replace the contents of `module/` with that save and commit it as its own
-  step ("editor save"), before any further edit. Their save is the truth; never overwrite it with an older
+  step ("editor save"), before any further edit. Unpack with `unzip -DD` (or touch the files afterwards):
+  plain unzip gives each file its old time, and git can then miss a change that kept a file's size. Their save is the truth; never overwrite it with an older
   copy of yours.
 - **AI notes travel inside the module**: keep `module/AI/AI-NOTES.md`, so anyone who later maintains the
   module with only the `.vmod` (another designer, another AI) gets the context. The `AI/` folder is for
@@ -156,7 +159,7 @@ send back what Vassal saved.
   doesn't use, and the editor's Save keeps them (tested with Vassal 3.8.4, December 2026). Keep it short
   and about *this* module, starting with these lines:
   ```
-  Rules version: 3.0
+  Rules version: 3.1
   Current rules: https://github.com/RiverWanderer-Vassal/vassal-base/tree/main/docs/ai-rules
   Agreed Vassal: 3.8.4
   Minimum Vassal: 3.8.0
@@ -210,10 +213,30 @@ send back what Vassal saved.
 
 This only works if the person knows the game well enough to challenge the output.
 
-**Setups and saves.** A `.vsav` is a zip holding an encoded `savedGame`; it is not a text file to edit.
-Make setups in one of two ways: (a) the person places the pieces in Vassal from your table and saves the
-game, which becomes the pre-defined setup; or (b) at-start stacks in the module. Don't write or edit a
-`.vsav` yourself. Each pre-defined setup named in `buildFile.xml` must exist in the zip.
+**Setups and saved games.** Make a new scenario's setup in one of two ways: (a) the person places the
+pieces in Vassal from your table and saves the game, which becomes the pre-defined setup; or (b) at-start
+stacks in the module. Each pre-defined setup named in `buildFile.xml` must exist in the zip.
+
+Then keep the setups, and any saved game the person gives you, **in line with the module**. You may edit
+them, as long as each change can be examined and reverted like any other:
+- A `.vsav` is a zip whose `savedGame` entry Vassal encodes. Work on it only through `tools/vsav.py`, never
+  by hand: `check` first (if decoding and re-encoding doesn't give the same bytes, leave that file alone and
+  say so), `decode` into a text copy, edit the text, `encode` it back.
+- **Vassal's own tools first.** After a change to pieces, prototypes or decks, run the editor's Refresh
+  Predefined Setups for the module's setups and Refresh Counters for a game in progress (section 8), or ask
+  the person to. Edit a setup directly for what they can't do: a piece in the wrong place, a starting
+  value, a missing marker, a piece the refresher didn't match.
+- **Every edit is a diff**: keep the text copy of each setup you edit in `setups/<file>.txt` (for example
+  `setups/Scenario 1.vsav.txt`). Commit it as decoded before you change anything, then each change as its
+  own commit. The checker fails if a text copy and its setup differ.
+- Copy the form of each line from a piece Vassal itself saved in that game or setup; never write a piece's
+  definition from memory. A line is one command; a piece's line holds its traits and their state.
+- **Then it is opened in Vassal** (by you if you can run the agreed version, otherwise by the person from your
+  steps): it loads with no errors, the change shows, and nothing else moved. Saving it there stamps it with
+  the module's version: that save becomes the setup; decode it again and commit.
+- A player's saved game: work only on a copy the person gave you for this, keep the original unchanged, and
+  hand the edited copy back under a new name. Saved games can hold players' names and chat: never upload
+  or share one.
 
 ## 5. Get the game right
 - Sources, in order: the publisher's errata and FAQ, the rule book, the charts and scenario book. Cite the
@@ -244,7 +267,9 @@ a new error is. If you can't run the script, do the checks by hand.
 4. **Prototypes**: every prototype a piece or prototype uses (`prototype;Name` in its definition) is
    defined, exactly once.
 5. **Ids**: no two piece slots share a `gpid`.
-6. **Setups and help files** named in `buildFile.xml` exist in the zip.
+6. **Setups and help files** named in `buildFile.xml` exist in the zip. Each setup reads as a saved game;
+   a setup's text copy in `setups/` matches it; a setup not refreshed in a build that changed pieces or
+   prototypes is flagged.
 7. **Versions**: the module version is higher than the last build's and is the same in `buildFile.xml` and
    `moduledata`. Vassal records the version of the editor that last saved the module, so everyone who
    saves it should use one agreed Vassal version, and you never use a feature newer than the stated
@@ -285,7 +310,7 @@ steps you write out.
 - Start every affected scenario; check the setup against its table.
 - Play a few moves of each phase by hand, for each side: move, flip, stack, each changed command, dice,
   decks, the turn track. Try the awkward cases, not only the normal ones.
-- After changing a piece, prototype or deck, update the module's pre-defined setups with the editor's
+- After changing a piece, prototype or deck, bring the module's pre-defined setups in line (section 4): first the editor's
   **Tools > Refresh Predefined Setups**, and a game in progress with **Tools > Refresh Counters**. The
   refresher matches pieces by their `gpid` and keeps a trait's state only when the trait matches exactly,
   and Refresh Predefined Setups runs with Startup Global Key Commands turned off (Reference Manual, Refresh Counters and Refresh
