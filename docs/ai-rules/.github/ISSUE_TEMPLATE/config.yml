@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A problem with Vassal itself, not this module
+    url: https://forum.vassalengine.org/c/technical-support-bugs/6
+    about: Vassal's own support forum. Vassal's bug tracker is on GitHub at vassalengine/vassal.

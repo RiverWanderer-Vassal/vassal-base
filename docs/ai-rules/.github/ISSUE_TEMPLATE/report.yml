@@ -1,0 +1,54 @@
+# Issue form for Help > Report an issue (rules, section 11). The field ids "version" and "vassal"
+# are filled from the link in the module; keep them in step with its Starting Page.
+name: Report an issue
+description: A problem, an idea or a question about this module
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it?
+      options:
+        - Something is wrong
+        - A feature request
+        - A question
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Module version
+      description: Filled in for you when you use Help > Report an issue
+    validations:
+      required: true
+  - type: input
+    id: vassal
+    attributes:
+      label: Vassal version
+    validations:
+      required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: Which copy of the module?
+      options:
+        - As downloaded, unchanged
+        - Changed by me or someone else
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce (for a problem)
+      placeholder: "1. ...\n2. ...\n3. ..."
+  - type: textarea
+    id: files
+    attributes:
+      label: Log, saved game and error log
+      description: Rename the .vlog or .vsav file to .zip, then drag it here. For a crash or error message, add Vassal's error log (Module Manager: Help > Show Error Log, before restarting Vassal).
