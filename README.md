@@ -24,6 +24,8 @@ Vassal's API.
 | (docs only) | Guidance for building and maintaining a standard Vassal module with an AI assistant, so every AI change can be examined and reverted by a human: short and full texts, a module checker, an issue form and GitHub workflows | [docs/ai-rules/](docs/ai-rules/README.md) |
 | `vbase.ui` (map and hands) | The "Vassal+" map buttons at the top right of a map (zoom in, zoom out, whole map, comment) and hand windows placed and sized freely, kept per screen arrangement; `Settings` names Vassal's Preferences per system | [docs/map-and-hands.md](docs/map-and-hands.md) |
 
+| `vbase.open` | Which module is open: a hidden heartbeat marker beside a delivered .vmod while it is open, so a delivery replaces it only when it is really closed (Vassal keeps no file handle on a loaded module) | [docs/open-marker.md](docs/open-marker.md) |
+
 Planned, one release at a time: game logs, issue and test reports
 through the report service, module update check ([docs/roadmap.md](docs/roadmap.md)).
 

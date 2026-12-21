@@ -2,6 +2,14 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.21.0: which module is open
+- New `vbase.open.OpenMarker`, started by `VassalFix.install`: while a delivered build (a version stub beside its
+  .vmod) is open, a hidden `.<file>.vmod.open` beside it holds the computer's name and a heartbeat, rewritten every
+  minute and removed on close; older than 5 minutes means closed (a crash). Vassal keeps no file handle on a loaded
+  .vmod, so a lock check can't tell (Mark, 2026-12-21). A player's own copy gets no marker.
+- **Both cores:** sync and add `java/src/vbase/open/OpenMarker.java` to the copied files. A delivery refuses only
+  when this marker is fresh, or a Vassal Player's command line names that exact .vmod.
+
 ## v0.20.2: a clear surround in the Dock
 - `vbase.vassalfix.ModuleIcon`: a picture too wide or tall to crop now stands on its own on the Dock and window
   icons, rounded, with its shadow, outline and Vassal's badge on its own corner and clear (transparent) space round
