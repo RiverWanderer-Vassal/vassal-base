@@ -2,6 +2,12 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.20.1: a light surround in the Dock
+(First tagged v0.18.1 by mistake, after v0.20.0; the same code. Sync v0.20.1.)
+- `vbase.vassalfix.ModuleIcon`: a picture too wide or tall to crop now sits on very light grey (#F2F2F2) on the Dock
+  tile and window icons, not on a darkened blur of itself (Mark, 2026-12-21).
+- **Both cores:** sync; nothing else.
+
 ## v0.20.0: AI guidance 3.1, saved games and setups
 - `docs/ai-rules/` version 3.1: an AI may edit pre-defined setups and saved games to keep them in line with the
   module, through the new `tools/vsav.py` (a `.vsav` as text and back, XZ or older obfuscated form) with a text copy
@@ -16,12 +22,7 @@ What each release asks of the cores that copy it. Newest first.
   four workflows. A module repository copies the folder's contents; see its README.
 - **Both cores:** nothing to do. No code changed.
 
-## v0.18.1: a light surround in the Dock
-- `vbase.vassalfix.ModuleIcon`: a picture too wide or tall to crop now sits on very light grey (#F2F2F2) on the Dock
-  tile and window icons, not on a darkened blur of itself (Mark, 2026-12-21).
-- **Both cores:** sync; nothing else.
-
-: map buttons and hand windows
+## v0.18.0: map buttons and hand windows
 - New `vbase.ui.MapButtons` (docs/map-and-hands.md): the "Vassal+" map buttons at the top right of a map, over the map
   (zoom in, zoom out, the whole map, and an optional comment button).
 - New `vbase.ui.HandWindows`: a hand or private map in its own window opens fitted to its contents the first time, is
@@ -30,7 +31,7 @@ What each release asks of the cores that copy it. Newest first.
 - **Both cores:** sync and list `vbase/ui/MapButtons.java`, `vbase/ui/HandWindows.java` as core files. Modules call
   `MapButtons.add(map, ...)` for each play map and `HandWindows.manage(hand, prefix)` for each hand window.
 
-: "Settings" on recent Macs
+## v0.17.0: "Settings" on recent Macs
 - New `vbase.ui.Settings`: `name()` is "Settings" on macOS 13 and later (the application menu's item there), else
   "Preferences"; `where()` is "Settings (Cmd+,)" / "Preferences (Cmd+,)" on a Mac, "File > Preferences" elsewhere.
 - Player text that pointed to Preferences now uses it: the badge's question and no-tray note, the Privacy page, the
@@ -39,7 +40,7 @@ What each release asks of the cores that copy it. Newest first.
 - **Both cores:** sync, list `vbase/ui/Settings.java` as a core file, and use `Settings.where()` in their own player
   text that names Preferences (vassal-module-core: `vmcore.GameLogs`).
 
-: the module's icon and the pending-moves helper on Windows and Linux
+## v0.16.0: the module's icon and the pending-moves helper on Windows and Linux
 - `vbase.vassalfix`: on Windows and Linux the module's tile (the Mac Dock's) is set on the Player window and every
   window the module opens after it, at 16 to 256 px, so the taskbar, dock, Alt-Tab and title bars show the module, not
   Vassal (`ModuleIcon.windowIcons`, `setWindowIcons`). Nothing to call: `VassalFix.install` does it.
