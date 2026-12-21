@@ -1,9 +1,10 @@
 # vassal-base
 
 Shared Vassal system and integration code for Vassal modules: what any module needs from Vassal itself and from
-the services around it, with no game rules. Used by the module cores of
-[RiverWanderer-Vassal](https://github.com/RiverWanderer-Vassal) (vassal-module-core, and cc-ue-core for the
-Commands & Colors Ultimate Edition modules); any Vassal module may use it under the licence below.
+the services around it, with no game rules. Copied, at a release tag, by
+[RiverWanderer-Vassal](https://github.com/RiverWanderer-Vassal)'s vassal-module-core; any Vassal module may use it
+under the licence below. cc-ue-core (the Commands & Colors Ultimate Edition modules) copies none of it: it has its
+own versions of much of this, and ports a change by hand when it wants one.
 
 Works with stock Vassal 3.8.0 and later; compiled for Java 11 (`--release 11`), using only standard Java and
 Vassal's API.
