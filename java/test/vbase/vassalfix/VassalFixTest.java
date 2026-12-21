@@ -69,6 +69,7 @@ public final class VassalFixTest {
     final BufferedImage boxed = ModuleIcon.render("Example Game", cover, 512, ModuleIcon.Badge.VASSAL);
     final int edge = boxed.getRGB(56, 256);   // just inside the tile's left edge (inset 50 of 512)
     expect("a landscape picture is shown whole, its left edge on the tile", ((edge >> 16) & 0xFF) > 150 && (edge & 0xFF) < 100, true);
+    expect("the letterbox above it is very light grey", Integer.toHexString(boxed.getRGB(256, 70) & 0xFFFFFF), "f2f2f2");
 
     // Windows and Linux: the same tile on the module's windows, at each size those systems ask for
     final java.util.List<java.awt.Image> icons = ModuleIcon.windowIcons("Example Game", square);
