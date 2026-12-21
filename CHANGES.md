@@ -2,6 +2,13 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+## v0.20.2: a clear surround in the Dock
+- `vbase.vassalfix.ModuleIcon`: a picture too wide or tall to crop now stands on its own on the Dock and window
+  icons, rounded, with its shadow, outline and Vassal's badge on its own corner and clear (transparent) space round
+  it; no ground is drawn under any About picture, so its own transparency shows (Mark, 2026-12-21: "transparent
+  backgrounds please").
+- **Both cores:** sync; nothing else.
+
 ## v0.20.1: a light surround in the Dock
 (First tagged v0.18.1 by mistake, after v0.20.0; the same code. Sync v0.20.1.)
 - `vbase.vassalfix.ModuleIcon`: a picture too wide or tall to crop now sits on very light grey (#F2F2F2) on the Dock

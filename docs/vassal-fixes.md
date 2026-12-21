@@ -21,7 +21,7 @@ and marked `VASSAL FIX, TO BE REMOVED`, with the Vassal pull request it stands i
     GitHub. A game with its own About page adds `VassalFix.vassalBadge(colour)` at its bottom right. This one is
     Mark's own standard, not in his Vassal PRs.
   - **The module's own icon in the Mac Dock:** its About picture on a rounded tile (Apple's grid) with Vassal's
-    badge. A nearly square picture fills the tile; any other is shown whole over a blurred copy of itself, so a
+    badge. A nearly square picture fills the tile; any other is shown whole on its own, with clear space round it, so a
     box cover's title is never cut. A module with no About picture, or only a copy of Vassal's splash, gets a tile
     of game pieces in a colour of its own (the same every time).
   - **The module's icon on Windows and Linux** (Mark, 2026-12-18: "make the vassal icons (Mac Doc) and Vassal+ tools
