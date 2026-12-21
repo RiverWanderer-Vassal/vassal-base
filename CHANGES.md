@@ -2,6 +2,10 @@
 
 What each release asks of the cores that copy it. Newest first.
 
+Only vassal-module-core copies vassal-base (`tools/sync-base.sh`). cc-ue-core takes no code from here and has no
+`sync-base.sh` (checked against its main, 2026-12-21): where an entry says "both cores", cc-ue-core ports the change
+by hand if it wants it.
+
 ## v0.21.0: which module is open
 - New `vbase.open.OpenMarker`, started by `VassalFix.install`: while a delivered build (a version stub beside its
   .vmod) is open, a hidden `.<file>.vmod.open` beside it holds the computer's name and a heartbeat, rewritten every

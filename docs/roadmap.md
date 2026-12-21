@@ -12,7 +12,8 @@ the C&C engine, seats, Fair Play dice, AI, film and the C&C screen standards.
 ## Steps (each one a release here and a bump in each core, never a big switch)
 1. **Vassal fixes** (v0.1.0): About placement and box, Vassal Engine badge, Mac Dock icon and name. vassal-module-core
    takes it in first; its modules sync with no code change.
-2. **cc-ue-core takes it in:** `tools/sync-base.sh <tag> base` copies it into cc-ue-core's `base/`, built in with
+2. **cc-ue-core takes it in** (not done: as of 2026-12-21 cc-ue-core copies no vassal-base code and ports changes
+   by hand): `tools/sync-base.sh <tag> base` copies it into cc-ue-core's `base/`, built in with
    the rest, so C&C games get it through their existing core pin. `ccue.vassal.ModuleAbout` and `DockIcon` call
    `vbase.vassalfix` and keep their names, so no game code changes at first.
 3. **Game logs:** the log folder, file names, chat capture and save on close (both cores have them now: take the
