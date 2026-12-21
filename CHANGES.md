@@ -16,7 +16,12 @@ What each release asks of the cores that copy it. Newest first.
   four workflows. A module repository copies the folder's contents; see its README.
 - **Both cores:** nothing to do. No code changed.
 
-## v0.18.0: map buttons and hand windows
+## v0.18.1: a light surround in the Dock
+- `vbase.vassalfix.ModuleIcon`: a picture too wide or tall to crop now sits on very light grey (#F2F2F2) on the Dock
+  tile and window icons, not on a darkened blur of itself (Mark, 2026-12-21).
+- **Both cores:** sync; nothing else.
+
+: map buttons and hand windows
 - New `vbase.ui.MapButtons` (docs/map-and-hands.md): the "Vassal+" map buttons at the top right of a map, over the map
   (zoom in, zoom out, the whole map, and an optional comment button).
 - New `vbase.ui.HandWindows`: a hand or private map in its own window opens fitted to its contents the first time, is

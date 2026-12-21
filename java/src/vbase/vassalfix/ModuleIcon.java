@@ -357,6 +357,9 @@ public final class ModuleIcon {
    * so a box cover's title is never cut (Waterloo 200's 525 x 371 cover read "ATERLOO 20" when cropped; Mark,
    * 2026-12-08, took it for a corrupt picture).
    */
+  /** The surround of a letterboxed picture on the tile. */
+  static final Color BACKDROP = new Color(0xF2, 0xF2, 0xF2);
+
   private static void drawCover(Graphics2D g, BufferedImage img) {
     final double iw = img.getWidth(), ih = img.getHeight();
     final double aspect = Math.max(iw / ih, ih / iw);
@@ -369,14 +372,9 @@ public final class ModuleIcon {
       drawCentred(g, img, iw * fill, ih * fill);
       return;
     }
-    // the backdrop: the picture shrunk to a few pixels and stretched back (a blur), darkened
-    final BufferedImage tiny = new BufferedImage(12, 12, BufferedImage.TYPE_INT_RGB);
-    final Graphics2D t = tiny.createGraphics();
-    t.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-    t.drawImage(img, 0, 0, 12, 12, null);
-    t.dispose();
-    drawCentred(g, tiny, TILE, TILE);
-    g.setColor(new Color(0, 0, 0, 70));
+    // the backdrop round a picture too wide or tall to crop: very light grey (Mark, 2026-12-21: "perhaps a white
+    // background - or very light grey - would work better in the dock"; was the picture blurred and darkened)
+    g.setColor(BACKDROP);
     g.fillRect(0, 0, SIZE, SIZE);
     final double fit = Math.min(TILE / iw, TILE / ih);
     drawCentred(g, img, iw * fit, ih * fit);
