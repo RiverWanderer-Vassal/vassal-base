@@ -85,6 +85,23 @@ public final class RoomTest {
     expect("three days", tb.t("tb.timer.days", 3), "3 days");
     expect("apostrophes", tb.t("tb.menu.record"), "The game's Fair Play record");
 
+    // "Anyone up for a game?"
+    expect("two sides: one other in the room fills it", AskForGame.full(2, 1, 0), true);
+    expect("alone in the room: not full", AskForGame.full(2, 0, 1), false);
+    expect("five sides: three others don't fill it", AskForGame.full(5, 3, 0), false);
+    expect("every seat of a turn-based game taken", AskForGame.full(3, 0, 3), true);
+    AskForGame.Status as = AskForGame.Status.of(RoomLink.obj("{\"on\":true,\"linked\":true,\"name\":\"Mark\",\"member\":null,\"join\":\"file:///etc\",\"channelUrl\":\"https://discord.com/channels/1/2\",\"hours\":3}"));
+    expect("ask status", as.on + " " + as.linked + " " + as.name + " " + as.hours + " " + as.channelUrl, "true true Mark 3 https://discord.com/channels/1/2");
+    expect("Discord not saying is not a no", as.member, true);
+    expect("only web addresses are opened", as.join, null);
+    expect("not on the server", AskForGame.Status.of(RoomLink.obj("{\"on\":true,\"linked\":true,\"member\":false}")).member, false);
+    expect("refusals: too soon", tb.ask.why(new vbase.fair.DiceService.Refused(429, "one ask every 5 minutes")), tb.t("ask.tooSoon"));
+    expect("refusals: the day's asks", tb.ask.why(new vbase.fair.DiceService.Refused(429, "that is as many asks as one player may post in a day")), tb.t("ask.tooMany"));
+    expect("refusals: banned", tb.ask.why(new vbase.fair.DiceService.Refused(403, "this Discord account is banned")), tb.t("ask.banned"));
+    expect("refusals: no network", tb.ask.why(new java.io.IOException("x")), tb.t("ask.failed"));
+    expect("hours", tb.t("ask.intro", 2).contains("after 2 hours,") && tb.t("ask.intro", 1).contains("after 1 hour,"), true);
+    expect("a name is never HTML", AskForGame.wrap("<b>x").contains("&lt;b&gt;x"), true);
+
     // the pending-moves badge: without the service's list, only the open game, and only on this player's move
     final java.nio.file.Path pend = Files.createTempDirectory("vbase-pend");
     System.setProperty("vbase.pending.folder", pend.toString());

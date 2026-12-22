@@ -98,6 +98,23 @@ public final class RoomServiceTest {
       final java.net.HttpURLConnection w2 = (java.net.HttpURLConnection) new java.net.URL(base + "/players/waiting").openConnection();
       w2.setRequestProperty("Authorization", "Bearer " + key);
       expect("a dropped key reads nothing", w2.getResponseCode(), 401);
+
+      // "Anyone up for a game?": signed in as the stand-in's user "a"; the service started as its scripts/ask-smoke.mjs says
+      final TurnBased tb = new TurnBased(new TurnBased.Host() {
+        public String serviceModule() { return "Waterloo200"; }
+        public String awaiting() { return null; }
+      });
+      final java.lang.reflect.Field id = TurnBased.class.getDeclaredField("identity");
+      id.setAccessible(true); id.set(tb, red);
+      final AskForGame.Status as = tb.ask.status();
+      expect("asking is on, signed in, on the server", as.on + " " + as.linked + " " + as.member + " " + (as.channelUrl != null), "true true true true");
+      tb.ask.post("Scenario \"1\"", "French", "live", "evenings", "Our room");
+      try { tb.ask.post(null, null, "either", " ", null); expect("a second ask at once", "accepted", "refused"); }
+      catch (DiceService.Refused e) { expect("a second ask at once: too soon", tb.ask.why(e), tb.t("ask.tooSoon")); }
+      final String posts = new String(new java.net.URL("http://127.0.0.1:8799/_msgs").openStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+      expect("the ask is in the channel", posts.contains("Scenario: Scenario \\\"1\\\"") && posts.contains("room **Our room**"), true);
+      tb.ask.takeDown();
+      expect("and comes down", new String(new java.net.URL("http://127.0.0.1:8799/_msgs").openStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).contains("Our room"), false);
     }
 
     System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");

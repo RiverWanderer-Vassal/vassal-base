@@ -18,6 +18,8 @@ the C&C UE modules) **Turn-based games…** (the same choices) and **Sign in wit
   (in the browser), Unlink, Refresh; notes on or off for new games and for this game. Signed in, the player is pinged on
   the Vassal Integration Services Discord server when it is their move.
 - Saving and opening a save or log of a turn-based game on the same computer picks the game up again from the server.
+- **Anyone up for a game?…** (also in Tools): asks for an opponent on the Vassal Integration Services Discord server
+  (below).
 - Bot games are never turn-based: they stay on one computer.
 
 ## How it works
@@ -58,6 +60,19 @@ games at once, every five minutes while the player has unfinished games (the ans
 start and from its Refresh item; a module asks it to ask now (`Pending.refresh`) when it starts and after each move.
 Not signed in, or on a service without the list, the module reports the game open here under its own source. Built
 for the service's free plan: one request per player every five minutes at most, none while they have no games.
+
+## Anyone up for a game?
+`AskForGame` (Mark, 2026-12-22), in every module that starts `TurnBased`; ported from CCN UE's button. The player picks
+a scenario, side, live or turn-based, and a note; the service posts it in one channel, naming the game first, so all
+modules share the channel. If their game is open in a room of their own on Vassal's server, the post names the room.
+- Signed in with Discord and on the Discord server; the window's third button is the missing step (sign in, join, or
+  open the channel).
+- One ask per player, five minutes apart; a new one replaces the old. It pings nobody.
+- It comes down after two hours, with **Take my ask down**, or when this computer sees the game is full (as many players
+  as `Host.sides()`, in the room or in the turn-based game).
+- The channel, the hours, the modules that may ask and the off switch are in the service (`LFG` in its
+  `wrangler.jsonc`; `src/ask.js`), so none needs a module release. A new module is added to that list. Its texts are the
+  `ask.*` keys (`Host.text`).
 
 ## Not yet
 Anticipated moves (answering ahead for the other side), the game list and invitations by player name (Discord

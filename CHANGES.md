@@ -6,6 +6,15 @@ Only vassal-module-core copies vassal-base (`tools/sync-base.sh`). cc-ue-core ta
 `sync-base.sh` (checked against its main, 2026-12-21): where an entry says "both cores", cc-ue-core ports the change
 by hand if it wants it.
 
+## v0.22.0: Anyone up for a game?
+- New `vbase.room.AskForGame`: Tools > Anyone up for a game?… (and on the Turn-based button's menu) posts the player's ask for
+  an opponent in a channel of the Vassal Integration Services Discord server (docs/rooms.md; Mark, 2026-12-22). Started
+  by `TurnBased.start`; a module that never starts it shows nothing. Needs fairplay-service 0.6.39; before that, or for
+  a module not in the service's `LFG` list, the window says asking is switched off.
+- `vbase.about.Privacy`: the turn-based section says what an ask posts and when it is removed.
+- **vassal-module-core:** sync and add `java/src/vbase/room/AskForGame.java` to the copied files. Each module: sync, move the
+  Privacy page's date (`PRIVACY_UPDATED`), and add the `ask.*` texts to its translations if it has any.
+
 ## v0.21.0: which module is open
 - New `vbase.open.OpenMarker`, started by `VassalFix.install`: while a delivered build (a version stub beside its
   .vmod) is open, a hidden `.<file>.vmod.open` beside it holds the computer's name and a heartbeat, rewritten every
