@@ -6,6 +6,11 @@ Only vassal-module-core copies vassal-base (`tools/sync-base.sh`). cc-ue-core ta
 `sync-base.sh` (checked against its main, 2026-12-21): where an entry says "both cores", cc-ue-core ports the change
 by hand if it wants it.
 
+## v0.22.1: sync-base.sh survives its own update
+- `tools/sync-base.sh` reads itself whole before it runs and replaces its tools by rename, so a run that brings a new
+  copy of the script no longer dies before writing `BASE_VERSION`.
+- **vassal-module-core:** sync; nothing else.
+
 ## v0.22.0: Anyone up for a game?
 - New `vbase.room.AskForGame`: Tools > Anyone up for a game?… (and on the Turn-based button's menu) posts the player's ask for
   an opponent in a channel of the Vassal Integration Services Discord server (docs/rooms.md; Mark, 2026-12-22). Started
