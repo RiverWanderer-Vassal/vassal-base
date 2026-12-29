@@ -645,7 +645,7 @@ public final class TurnBased implements GameComponent, CommandEncoder {
       catch (Exception e) { SwingUtilities.invokeLater(() -> { status.setText(t("tb.discord.failed", e.getMessage())); signIn.setEnabled(false); unlink.setEnabled(false); }); }
     });
     signIn.addActionListener(e -> net.execute(() -> {
-      try { final String u = RoomLink.Notes.linkUrl(url, secret); SwingUtilities.invokeLater(() -> { BrowserSupport.openURL(u); status.setText(t("tb.discord.linkOpened")); }); }
+      try { final String u = RoomLink.Notes.linkUrl(url, secret, host.serviceModule()); SwingUtilities.invokeLater(() -> { BrowserSupport.openURL(u); status.setText(t("tb.discord.linkOpened")); }); }
       catch (Exception ex) { SwingUtilities.invokeLater(() -> status.setText(t("tb.discord.failed", ex.getMessage()))); }
     }));
     unlink.addActionListener(e -> net.execute(() -> { try { RoomLink.Notes.unlink(url, secret); } catch (Exception ignored) { } load.run(); }));

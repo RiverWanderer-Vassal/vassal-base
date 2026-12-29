@@ -6,6 +6,17 @@ Only vassal-module-core copies vassal-base (`tools/sync-base.sh`). cc-ue-core ta
 `sync-base.sh` (checked against its main, 2026-12-21): where an entry says "both cores", cc-ue-core ports the change
 by hand if it wants it.
 
+## v0.22.2: Sign in with Discord says which module it starts from; drift check
+- `RoomLink.Notes.linkUrl(serviceUrl, secret, module)`: the sign-in names the module it starts from (fairplay-service
+  0.6.59), so the signed-in page's "Join the Discord server" link leads to this game's invite, not a C&C module's role
+  invite. `TurnBased` passes `host.serviceModule()`. This change was first made only in vassal-module-core's copy
+  (its #68, 25 Dec 2026, which wrote `BASE_VERSION` v0.22.2 before this tag existed); it is now made here, the same code.
+- New `tools/base-drift-check.sh`: fails when a repo's copy of `java/src/vbase` or the base's tools differs from the
+  tag in `BASE_VERSION`. `tools/sync-base.sh` copies it from now on.
+- **vassal-module-core:** sync v0.22.2. The v0.22.1 `sync-base.sh` doesn't know the new tool, so run the sync twice
+  (the second run is the new script). Add `tools/base-drift-check.sh` to `core-files.txt` and run it from `build.sh`.
+  Code is unchanged from its #68: the vbase files must come out identical.
+
 ## v0.22.1: sync-base.sh survives its own update
 - `tools/sync-base.sh` reads itself whole before it runs and replaces its tools by rename, so a run that brings a new
   copy of the script no longer dies before writing `BASE_VERSION`.

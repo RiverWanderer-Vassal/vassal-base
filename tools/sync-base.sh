@@ -24,7 +24,10 @@ main() {
   cp -R "$tmp/java/src/vbase" "$SRC/vbase"
   mkdir -p "$TOOLS"
   # each tool through a new file and a rename, so this script, which may be among them, is never written over while it runs
-  for f in vassal-lib.sh jdk-check.sh deprecation-check.sh sync-base.sh; do cp "$tmp/tools/$f" "$TOOLS/$f.part" && mv -f "$TOOLS/$f.part" "$TOOLS/$f"; done
+  for f in vassal-lib.sh jdk-check.sh deprecation-check.sh sync-base.sh base-drift-check.sh; do
+    [ -f "$tmp/tools/$f" ] || continue  # a tag from before base-drift-check.sh (v0.22.2)
+    cp "$tmp/tools/$f" "$TOOLS/$f.part" && mv -f "$TOOLS/$f.part" "$TOOLS/$f"
+  done
   echo "$TAG" > "$SRC/vbase/BASE_VERSION"
   echo "vassal-base $TAG copied into $SRC/vbase and $TOOLS"
 }
